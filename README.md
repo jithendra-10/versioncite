@@ -147,7 +147,28 @@ The full sweep (12 variants) is in the report. What it shows:
 - **Length-sorted batching did not move the needle** (38.5 s vs 35.8 s before for top 30; batch size also changed from 16 to 8). It stays, since it costs nothing, but padding was not the bottleneck: the model is.
 - **Small-sample caution:** one question is 0.024 Recall@5 on 42 items, and recall is not monotonic in candidates (top 20 is worse than both top 10 and top 30 in three of four variants). Differences of one or two misses are noise until the golden set grows.
 
-**Bottom line:** 13 s per question is still not interactive. On this CPU, a 568M-parameter cross-encoder cannot be served at chat latency at any setting measured. Getting under a second needs a different class of fix: a much smaller reranker, an ONNX/OpenVINO runtime, a GPU, or a hosted reranker. Each is its own row, and each but the runtime swap is a quality trade to measure, not assume.
+**Bottom line:** 13 s per question is still not interactive (small rerankers are compared below). On this CPU, a 568M-parameter cross-encoder cannot be served at chat latency at any setting measured. Getting under a second needs a different class of fix: a much smaller reranker, an ONNX/OpenVINO runtime, a GPU, or a hosted reranker. Each is its own row, and each but the runtime swap is a quality trade to measure, not assume.
+
+### Small rerankers
+
+Reports: [`MiniLM-L6 sweep`](evals/reports/20261204T171518Z-rerank-sweep.md), [`MiniLM-L12 sweep`](evals/reports/20261204T172805Z-rerank-sweep.md) (each 16 variants: 10/20/30/50 candidates x 256/512 tokens x fp32/int8). Best rows at 512 tokens, fp32:
+
+| Reranker | Params | Candidates | Recall@5 | nDCG@5 | Hit@1 | Misses | p50 | p95 |
+|---|---|---|---|---|---|---|---|---|
+| None (hybrid) | - | - | 0.881 | 0.781 | 0.690 | 3 | 0.2–0.3 s | 0.2–0.5 s |
+| `ms-marco-MiniLM-L-6-v2` | 22M | 10 | 0.905 | 0.803 | 0.690 | 2 | 1.05 s | 1.30 s |
+| `ms-marco-MiniLM-L-12-v2` | 33M | 10 | 0.881 | 0.803 | 0.714 | 3 | 1.38 s | 1.51 s |
+| `ms-marco-MiniLM-L-12-v2` | 33M | 30 | 0.940 | 0.838 | 0.714 | 2 | 3.7 s | 4.1 s |
+| `bge-reranker-v2-m3` | 568M | 10 | 0.929 | 0.843 | 0.786 | 1 | 13.0 s | 15.9 s |
+
+What it shows:
+- **No small model gets under a second with a real gain.** MiniLM-L6 at top 10 is the closest (about 0.8 s of reranking), but its gain over hybrid is +0.022 nDCG@5 with the same Hit@1: one question's worth, inside the noise of a 42-question set.
+- **MiniLM-L12 at top 30 nearly matches bge on nDCG@5 (0.838 vs 0.843) at 3.5x less latency,** but puts the right page first less often (Hit@1 0.714 vs 0.786). Its quality only shows up at 30 candidates; at 10 it barely beats hybrid.
+- **The web-search training shows.** Both MiniLMs were trained on MS MARCO web queries; on Kubernetes docs they mostly reshuffle what hybrid already ranked well. bge-reranker-v2-m3 is the only one that clearly fixes rankings.
+- **int8 does not rescue them:** it saves 20–40% latency but drops Hit@1 to 0.619–0.667, below no reranker (full rows in the reports).
+- **Run-to-run noise is real on a laptop CPU:** the same no-reranker first stage measured 180–308 ms p50 across the three sweeps, and one MiniLM-L12 variant had a p95 4x its p50. Treat latency differences under ~30% as noise.
+
+**Decision:** interactive use runs hybrid with no reranker (0.2 s, the shipped default: `RAG_RERANKER` is empty). Quality mode is `bge-reranker-v2-m3`, top 10. A sub-second reranker that actually helps needs a GPU, an optimized runtime, or a hosted reranker; that is a deployment question for M5, not a model swap.
 
 ### Dense baseline (M1)
 
