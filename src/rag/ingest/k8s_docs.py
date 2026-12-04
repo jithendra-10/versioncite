@@ -57,18 +57,28 @@ def docs_url(version: str, doc_id: str) -> str:
 
 
 def iter_documents(
-    docs_root: Path, version: str, sections: Iterable[str] | None = None
+    docs_root: Path,
+    version: str,
+    sections: Iterable[str] | None = None,
+    exclude: Iterable[str] | None = None,
 ) -> Iterator[Document]:
-    """Yield cleaned documents. ``sections`` limits to top-level folders, e.g. ["concepts"]."""
+    """Yield cleaned documents.
+
+    ``sections`` keeps only these top-level folders, e.g. ["concepts"].
+    ``exclude`` drops path prefixes, e.g. ["reference/kubernetes-api"].
+    """
     wanted = {s.strip("/") for s in sections} if sections else None
+    skipped = tuple(e.strip("/") + "/" for e in exclude or ())
     for path in sorted(docs_root.rglob("*.md")):
         relative = path.relative_to(docs_root).as_posix()
         if wanted and relative.split("/", 1)[0] not in wanted:
             continue
+        if skipped and relative.startswith(skipped):
+            continue
         meta, body = split_front_matter(path.read_text(encoding="utf-8", errors="replace"))
         if meta.get("draft") is True:
             continue
-        body = clean_hugo(body)
+        body = clean_hugo(body, version)
         description = str(meta.get("description") or "").strip()
         if description:
             body = f"{description}\n\n{body}".strip()
@@ -108,10 +118,14 @@ def chunk_document(doc: Document, max_chars: int = 2000) -> list[Chunk]:
 
 
 def build_chunks(
-    docs_root: Path, version: str, sections: Iterable[str] | None = None, max_chars: int = 2000
+    docs_root: Path,
+    version: str,
+    sections: Iterable[str] | None = None,
+    max_chars: int = 2000,
+    exclude: Iterable[str] | None = None,
 ) -> list[Chunk]:
     return [
         chunk
-        for doc in iter_documents(docs_root, version, sections)
+        for doc in iter_documents(docs_root, version, sections, exclude)
         for chunk in chunk_document(doc, max_chars)
     ]

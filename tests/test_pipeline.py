@@ -49,6 +49,8 @@ def test_chunks_carry_metadata(docs: Path):
 def test_section_filter(docs: Path):
     chunks = build_chunks(docs, VERSION, sections=["tasks"])
     assert chunks and all(c.doc_id.startswith("tasks/") for c in chunks)
+    kept = build_chunks(docs, VERSION, exclude=["concepts/workloads"])
+    assert kept and not any(c.doc_id.startswith("concepts/workloads") for c in kept)
 
 
 def test_incremental_indexing_and_deletion(docs: Path, tmp_path: Path):

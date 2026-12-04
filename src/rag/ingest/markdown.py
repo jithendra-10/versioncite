@@ -49,7 +49,30 @@ def split_front_matter(text: str) -> tuple[dict, str]:
     return (meta if isinstance(meta, dict) else {}), text[match.end() :]
 
 
-def _render_shortcode(match: re.Match[str]) -> str:
+def _skew(args: str, version: str | None) -> str:
+    """{{< skew currentVersion >}}, {{< skew currentVersionAddMinor -1 >}}, ..."""
+    if not version or "." not in version:
+        return ""
+    major, minor = (int(x) for x in version.split(".")[:2])
+    tokens = args.replace('"', " ").split()
+    kind = tokens[0] if tokens else ""
+    if kind in {"currentVersion", "latestVersion"}:
+        return f"{major}.{minor}"
+    if kind == "currentPatchVersion":
+        return f"{major}.{minor}.x"
+    if kind == "prevMinorVersion":
+        return f"{major}.{minor - 1}"
+    if kind == "nextMinorVersion":
+        return f"{major}.{minor + 1}"
+    if kind == "currentVersionAddMinor" and len(tokens) > 1:
+        try:
+            return f"{major}.{minor + int(tokens[1])}"
+        except ValueError:
+            return ""
+    return ""
+
+
+def _render_shortcode(match: re.Match[str], version: str | None = None) -> str:
     closing, name, args = match.group(2), match.group(3).lower(), match.group(4)
     if closing:
         return ""
@@ -74,14 +97,25 @@ def _render_shortcode(match: re.Match[str]) -> str:
     if name in {"codenew", "code_sample", "code"}:
         file = attrs.get("file")
         return f"(Example file: {file})" if file else ""
-    # Layout-only shortcodes (tabs, toc, skip, ...): drop the tag, keep inner content.
+    # Release numbers: keep them, they are what version questions hinge on.
+    if name == "skew":
+        return _skew(args, version)
+    if name == "param" and "version" in args:
+        return f"v{version}" if version else ""
+    if name == "latest-version":
+        return f"v{version}" if version else ""
+    # Layout-only and boilerplate shortcodes (tabs, ref, include, version-check, ...):
+    # drop the tag, keep any inner content.
     return ""
 
 
-def clean_hugo(body: str) -> str:
-    """Strip HTML comments and render Hugo shortcodes to plain text."""
+def clean_hugo(body: str, version: str | None = None) -> str:
+    """Strip HTML comments and render Hugo shortcodes to plain text.
+
+    ``version`` (e.g. "1.36") fills in release-number shortcodes like ``skew``.
+    """
     body = _COMMENT_RE.sub("", body)
-    body = _SHORTCODE_RE.sub(_render_shortcode, body)
+    body = _SHORTCODE_RE.sub(lambda m: _render_shortcode(m, version), body)
     return _MANY_BLANKS_RE.sub("\n\n", body).strip()
 
 
