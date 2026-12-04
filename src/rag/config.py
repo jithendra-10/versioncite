@@ -21,7 +21,10 @@ class Settings(BaseSettings):
     retriever: str = "hybrid"
     # A sentence-transformers cross-encoder id to rerank with; empty means no reranking.
     reranker: str = ""
-    rerank_candidates: int = 30
+    rerank_candidates: int = 10  # top 10 matched top 30 in the M2 sweep at 1/3 the cost
+    # Tokens per query-chunk pair, and "" (fp32) or "int8" (dynamic quantization, CPU).
+    rerank_max_length: int = 512
+    rerank_quantize: str = ""
 
     raw_dir: Path = Path("data/raw")
     reports_dir: Path = Path("evals/reports")

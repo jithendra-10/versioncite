@@ -11,6 +11,7 @@ import typer
 from rag.config import get_settings
 from rag.embed import get_embedder
 from rag.evals.runner import load_golden, render_markdown, run_retrieval_eval, write_report
+from rag.evals.sweep import render_sweep, run_rerank_sweep, write_sweep
 from rag.indexer import index_chunks
 from rag.ingest.k8s_docs import build_chunks, fetch_docs
 from rag.retrieval import (
@@ -64,7 +65,10 @@ def build_retriever(
     name = kind
     if rerank:
         n = candidates or settings.rerank_candidates
-        retriever = RerankingRetriever(retriever, CrossEncoderReranker(rerank), candidates=n)
+        reranker = CrossEncoderReranker(
+            rerank, max_length=settings.rerank_max_length, quantize=settings.rerank_quantize
+        )
+        retriever = RerankingRetriever(retriever, reranker, candidates=n)
         name += "-rerank"
     return retriever, name
 
@@ -166,6 +170,48 @@ def eval_cmd(
         store.close()
     json_path, md_path = write_report(report, settings.reports_dir)
     typer.echo(render_markdown(report))
+    typer.echo(f"Wrote {md_path} and {json_path}")
+
+
+def _int_list(value: str) -> list[int]:
+    return [int(v) for v in value.split(",") if v.strip()]
+
+
+@app.command("sweep-rerank")
+def sweep_rerank(
+    model: Annotated[str, typer.Option(help="Cross-encoder id")] = "BAAI/bge-reranker-v2-m3",
+    golden: Annotated[Path, typer.Option(help="Golden set (JSONL)")] = Path(
+        "evals/golden/k8s.jsonl"
+    ),
+    retriever_kind: RetrieverOpt = "hybrid",
+    candidates: Annotated[str, typer.Option(help="Comma-separated counts")] = "10,20,30",
+    max_length: Annotated[str, typer.Option(help="Comma-separated token caps")] = "256,512",
+    quantize: Annotated[str, typer.Option(help="Comma-separated: fp32, int8")] = "fp32,int8",
+) -> None:
+    """Measure reranker quality and latency across candidates, token caps and precision."""
+    settings = get_settings()
+    modes = [q.strip() for q in quantize.split(",") if q.strip()]
+    if any(m not in ("fp32", "int8") for m in modes):
+        raise typer.BadParameter("quantize takes fp32 and/or int8")
+    items = load_golden(golden)
+    store = make_store(settings.store, settings.database_url)
+    try:
+        first_stage, _ = build_retriever(store, retriever_kind, "none")
+        report = run_rerank_sweep(
+            items,
+            first_stage,
+            lambda n, q: CrossEncoderReranker(model, max_length=n, quantize=q),
+            model,
+            golden.as_posix(),
+            candidates=_int_list(candidates),
+            max_lengths=_int_list(max_length),
+            quantizations=["" if m == "fp32" else m for m in modes],
+            on_progress=typer.echo,
+        )
+    finally:
+        store.close()
+    json_path, md_path = write_sweep(report, settings.reports_dir)
+    typer.echo(render_sweep(report))
     typer.echo(f"Wrote {md_path} and {json_path}")
 
 
