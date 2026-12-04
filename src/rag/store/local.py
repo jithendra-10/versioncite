@@ -89,6 +89,11 @@ class LocalStore:
     def count(self, version: str | None = None) -> int:
         return sum(1 for c in self._chunks.values() if version is None or c.version == version)
 
+    def flush(self) -> None:
+        if self._dirty:
+            self._save()
+            self._dirty = False
+
     def close(self) -> None:
         if self._dirty:
             self._save()

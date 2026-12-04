@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from pydantic import BaseModel
 
@@ -29,7 +29,14 @@ def index_chunks(
     store: VectorStore,
     version: str,
     batch_size: int = 64,
+    on_progress: Callable[[int, int], None] | None = None,
+    flush_every: int = 10,
 ) -> IndexStats:
+    """Embed and store new or changed chunks; delete chunks gone from the source.
+
+    The store is flushed every ``flush_every`` batches, so an interrupted run
+    resumes where it stopped: finished chunks come back as unchanged.
+    """
     if any(c.version != version for c in chunks):
         raise ValueError(f"All chunks must belong to version {version}")
     store.check_embedder(embedder.name, embedder.dim)
@@ -55,7 +62,12 @@ def index_chunks(
         store.delete(stale)
         stats.deleted = len(stale)
 
-    for start in range(0, len(todo), batch_size):
+    for n, start in enumerate(range(0, len(todo), batch_size), start=1):
         batch = todo[start : start + batch_size]
         store.upsert(batch, embedder.embed_documents([c.embed_text() for c in batch]))
+        if n % flush_every == 0:
+            store.flush()
+        if on_progress:
+            on_progress(min(start + batch_size, len(todo)), len(todo))
+    store.flush()
     return stats

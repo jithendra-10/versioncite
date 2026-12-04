@@ -60,7 +60,11 @@ class SentenceTransformerEmbedder:
         self._model.max_seq_length = max_seq_length
         self.batch_size = batch_size
         self.name = model_name
-        self.dim = int(self._model.get_sentence_embedding_dimension())
+        # sentence-transformers renamed this method; support both spellings.
+        get_dim = getattr(self._model, "get_embedding_dimension", None)
+        if get_dim is None:
+            get_dim = self._model.get_sentence_embedding_dimension
+        self.dim = int(get_dim())
 
     def embed_documents(self, texts: Sequence[str]) -> np.ndarray:
         vectors = self._model.encode(
