@@ -137,5 +137,8 @@ class PostgresStore:
         row = self.conn.execute("SELECT to_regclass('public.chunks')").fetchone()
         return bool(row and row[0])
 
+    def flush(self) -> None:
+        pass  # autocommit: every batch is already durable
+
     def close(self) -> None:
         self.conn.close()

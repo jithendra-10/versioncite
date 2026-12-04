@@ -55,7 +55,12 @@ def index(
     embedder = get_embedder(settings.embedder)
     store = make_store(settings.store, settings.database_url)
     try:
-        stats = index_chunks(chunks, embedder, store, version)
+
+        def progress(done: int, total: int) -> None:
+            elapsed = time.perf_counter() - started
+            typer.echo(f"  embedded {done}/{total} ({elapsed / 60:.1f} min)")
+
+        stats = index_chunks(chunks, embedder, store, version, on_progress=progress)
     finally:
         store.close()
     typer.echo(

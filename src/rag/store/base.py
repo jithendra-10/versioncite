@@ -29,4 +29,7 @@ class VectorStore(Protocol):
 
     def count(self, version: str | None = None) -> int: ...
 
+    def flush(self) -> None:
+        """Persist pending writes (a checkpoint during long indexing runs)."""
+
     def close(self) -> None: ...
