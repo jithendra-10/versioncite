@@ -68,3 +68,13 @@ def test_doc_ids_and_urls():
     assert doc_id_for("_index.md") == "index"
     assert doc_id_for("tasks/run.md") == "tasks/run"
     assert docs_url("1.36", "tasks/run") == "https://v1-36.docs.kubernetes.io/docs/tasks/run/"
+
+
+def test_release_number_shortcodes_use_the_docs_version():
+    text = clean_hugo(
+        "apply v{{< skew currentVersion >}}.x, previous {{< skew currentVersionAddMinor -1 >}}, "
+        'next {{< skew nextMinorVersion >}}, binary {{< param "version" >}}{{< version-check >}}',
+        version="1.36",
+    )
+    assert text == "apply v1.36.x, previous 1.35, next 1.37, binary v1.36"
+    assert clean_hugo("v{{< skew currentVersion >}}") == "v"  # unknown version: dropped

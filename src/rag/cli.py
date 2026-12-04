@@ -36,6 +36,10 @@ def index(
         list[str] | None,
         typer.Option(help="Top-level docs folder to include (repeatable), e.g. concepts"),
     ] = None,
+    exclude: Annotated[
+        list[str] | None,
+        typer.Option(help="Path prefix to skip (repeatable), e.g. reference/kubernetes-api"),
+    ] = None,
     docs_root: Annotated[Path | None, typer.Option(help="Override the docs folder")] = None,
 ) -> None:
     """Chunk the docs for one version and (re)index anything new, changed or removed."""
@@ -45,7 +49,7 @@ def index(
         raise typer.BadParameter(f"{root} not found. Run: rag fetch-docs --version {version}")
 
     started = time.perf_counter()
-    chunks = build_chunks(root, version, section, settings.chunk_max_chars)
+    chunks = build_chunks(root, version, section, settings.chunk_max_chars, exclude)
     typer.echo(f"Chunked {len({c.doc_id for c in chunks})} docs into {len(chunks)} chunks")
 
     embedder = get_embedder(settings.embedder)
