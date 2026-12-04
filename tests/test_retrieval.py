@@ -7,15 +7,19 @@ from pathlib import Path
 import pytest
 
 from rag.embed import HashEmbedder
+from rag.evals.runner import load_golden
+from rag.evals.sweep import render_sweep, run_rerank_sweep, write_sweep
 from rag.indexer import index_chunks
 from rag.ingest.k8s_docs import build_chunks
 from rag.lexical import BM25Index, tokenize
 from rag.models import Chunk, SearchHit
 from rag.retrieval import (
     BM25Retriever,
+    CrossEncoderReranker,
     DenseRetriever,
     HybridRetriever,
     RerankingRetriever,
+    rerank_hits,
     rrf_fuse,
 )
 from rag.store.local import LocalStore
@@ -124,3 +128,73 @@ def test_reranker_reorders_first_stage_candidates(store: LocalStore):
     assert "startup" in hits[0].chunk.embed_text().lower()
     assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
     assert reranked.name == "rerank[fake-reranker, top 10](bm25)"
+
+
+def test_rerank_hits_reorders_only_the_scored_head():
+    hits = _hits("a", "b", "c", "d")
+    ranked = rerank_hits(hits, [0.1, 0.9], k=4)
+    assert [h.chunk.chunk_id for h in ranked] == ["b", "a", "c", "d"]
+    assert [h.rank for h in ranked] == [1, 2, 3, 4]
+    assert [h.chunk.chunk_id for h in rerank_hits(hits, [0.1, 0.9], k=1)] == ["b"]
+
+
+def test_reranking_retriever_returns_k_even_with_fewer_candidates(store: LocalStore):
+    class Counting(_KeywordReranker):
+        seen = 0
+
+        def score(self, query, texts):
+            Counting.seen = len(texts)
+            return super().score(query, texts)
+
+    first = DenseRetriever(HashEmbedder(), store)  # returns every chunk, unlike BM25
+    hits = RerankingRetriever(first, Counting(), candidates=2).retrieve(
+        "probe", k=5, version=VERSION
+    )
+    assert Counting.seen == 2 and len(hits) == 5
+
+
+def test_cross_encoder_scores_come_back_in_input_order():
+    class FakeModel:
+        def predict(self, pairs, batch_size, show_progress_bar):
+            lengths = [len(t) for _, t in pairs]
+            assert lengths == sorted(lengths)  # batched shortest first
+            return [float(n) for n in lengths]
+
+    reranker = CrossEncoderReranker.__new__(CrossEncoderReranker)
+    reranker._model, reranker.batch_size = FakeModel(), 8
+    assert reranker.score("q", ["ccc", "a", "bb"]) == [3.0, 1.0, 2.0]
+    assert reranker.score("q", []) == []
+
+
+def test_rerank_sweep_rows_and_report(store: LocalStore, tmp_path: Path):
+    items = load_golden(FIXTURES / "golden.jsonl")
+    made: list[tuple[int, str]] = []
+
+    def make(max_length: int, quantize: str) -> _KeywordReranker:
+        made.append((max_length, quantize))
+        return _KeywordReranker()
+
+    report = run_rerank_sweep(
+        items,
+        HybridRetriever([DenseRetriever(HashEmbedder(), store), BM25Retriever(store)]),
+        make,
+        "fake-reranker",
+        "golden.jsonl",
+        candidates=(2, 4),
+        max_lengths=(128,),
+        quantizations=("", "int8"),
+    )
+    assert made == [(128, ""), (128, "int8")]
+    assert report.n_scored == 3
+    assert [(r.quantize, r.candidates) for r in report.rows] == [
+        ("-", 0),
+        ("", 2),
+        ("", 4),
+        ("int8", 2),
+        ("int8", 4),
+    ]
+    assert all(r.latency_ms["p95"] >= r.latency_ms["p50"] >= 0 for r in report.rows)
+    md = render_sweep(report)
+    assert "| no reranker | - | - |" in md and "| int8 | 128 | 4 |" in md
+    json_path, md_path = write_sweep(report, tmp_path)
+    assert json_path.exists() and md_path.read_bytes().count(b"\r\n") == 0

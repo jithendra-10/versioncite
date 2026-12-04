@@ -56,6 +56,7 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 | BM25 only (reference) | 0.837 | 0.692 | TBD | TBD | 9 ms (retrieval) | TBD |
 | + BM25 hybrid (RRF) | 0.881 | 0.781 | TBD | TBD | 240 ms (retrieval) | TBD |
 | + Reranker (`bge-reranker-v2-m3`, top 30) | 0.929 | 0.850 | TBD | TBD | 42.5 s (retrieval, CPU) | TBD |
+| + Reranker, top 10 (default) | 0.929 | 0.843 | TBD | TBD | 15.9 s (retrieval, CPU) | TBD |
 | + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD |
 
 Retrieval metrics are document-level on the 42 answerable questions of golden set v1 (50 items). Faithfulness, abstain accuracy and cost need answer generation, which starts in M4. All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
@@ -123,8 +124,30 @@ By question type, hybrid + rerank reaches Recall@5 1.000 on exact strings (dense
 **What changed:**
 - **BM25 alone beats dense on recall** (0.837 vs 0.782) but ranks worse (nDCG 0.692 vs 0.710, Hit@1 0.548 vs 0.619). The two find different pages, so fusing them lifts every metric. Hybrid latency is the dense query plus about 5 ms.
 - **The reranker fixes ranking:** Hit@1 goes from 0.690 to 0.786, and multi-hop Hit@1 reaches 1.000. It recovered both misses the baseline analysis put on ranking (StatefulSet, sidecar containers) and the kubelet-port exact fact.
-- **It costs latency on CPU:** 30 query–chunk pairs through a 568M-parameter cross-encoder take about 36 s per question on this laptop. That is fine for an offline ablation and not a serving setup. Next options: fewer candidates, a smaller reranker, a GPU, or a hosted reranker, each measured as its own row.
+- **It costs latency on CPU:** 30 query–chunk pairs through a 568M-parameter cross-encoder take about 36 s per question on this laptop. That is fine for an offline ablation and not a serving setup. The sweep below cuts it to 13 s at the same quality.
 - **Remaining misses:** "node low on memory" (node-pressure eviction, rank 7) is still a vocabulary gap. "What DNS name can pods use to reach my Service" dropped from rank 5 to 8 after reranking, because the Service pages also discuss DNS names; this is the one question reranking made worse. Both are candidates for Contextual Retrieval in M4.
+
+### Reranker latency sweep
+
+Report: [`rerank-sweep`](evals/reports/20261204T165441Z-rerank-sweep.md). `uv run rag sweep-rerank` runs the hybrid first stage once per question, then scores candidates in blocks of 10 with each reranker variant, so one pass measures every candidate count. Latency is end to end (first stage + rerank), CPU only, 6 threads.
+
+| Variant (`bge-reranker-v2-m3`) | Recall@5 | nDCG@5 | Hit@1 | Misses | p50 | p95 |
+|---|---|---|---|---|---|---|
+| No reranker (hybrid) | 0.881 | 0.781 | 0.690 | 3 | 0.18 s | 0.22 s |
+| fp32, 512 tok, top 30 (M2 default) | 0.929 | 0.850 | 0.786 | 2 | 38.5 s | 42.3 s |
+| **fp32, 512 tok, top 10 (new default)** | **0.929** | **0.843** | **0.786** | **1** | **13.0 s** | **15.9 s** |
+| int8, 512 tok, top 10 | 0.929 | 0.840 | 0.786 | 1 | 7.7 s | 17.3 s |
+| fp32, 256 tok, top 10 | 0.917 | 0.780 | 0.643 | 1 | 6.5 s | 7.6 s |
+| int8, 256 tok, top 10 | 0.917 | 0.779 | 0.643 | 1 | 4.1 s | 11.2 s |
+
+The full sweep (12 variants) is in the report. What it shows:
+- **Candidates are the cheap lever.** Top 10 keeps the quality of top 30 (nDCG 0.843 vs 0.850, same Hit@1) at a third of the latency. The right page is almost always in the hybrid top 10 already; the reranker's job is ordering, not finding.
+- **Cutting tokens costs quality.** At 256 tokens, Hit@1 drops to 0.643, *below* no reranker (0.690): the truncated pairs often lose the part of the chunk that answers the question. Kept at 512.
+- **int8 helps the median, not the tail.** Dynamic int8 quantization takes p50 from 13.0 s to 7.7 s with the same quality at top 10, but p95 gets worse (17.3 s vs 15.9 s) and the spread across runs is large. Not the default; available as `RAG_RERANK_QUANTIZE=int8`. It uses `torch.ao` quantization, which PyTorch has deprecated in favour of `torchao`.
+- **Length-sorted batching did not move the needle** (38.5 s vs 35.8 s before for top 30; batch size also changed from 16 to 8). It stays, since it costs nothing, but padding was not the bottleneck: the model is.
+- **Small-sample caution:** one question is 0.024 Recall@5 on 42 items, and recall is not monotonic in candidates (top 20 is worse than both top 10 and top 30 in three of four variants). Differences of one or two misses are noise until the golden set grows.
+
+**Bottom line:** 13 s per question is still not interactive. On this CPU, a 568M-parameter cross-encoder cannot be served at chat latency at any setting measured. Getting under a second needs a different class of fix: a much smaller reranker, an ONNX/OpenVINO runtime, a GPU, or a hosted reranker. Each is its own row, and each but the runtime swap is a quality trade to measure, not assume.
 
 ### Dense baseline (M1)
 
