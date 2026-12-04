@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M1 done**: Kubernetes 1.36 docs indexed (1,173 pages, 7,155 chunks), 50-question golden set, dense baseline measured. Next: M2 (hybrid + reranker). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M2 done**: hybrid search (BGE-M3 + BM25, fused with RRF) and a cross-encoder reranker, measured on Kubernetes 1.36 (1,173 pages, 7,155 chunks, 50-question golden set). Next: M3 (multiple versions). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -53,11 +53,12 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 | Config | Recall@5 | nDCG@5 | Faithfulness | Abstain accuracy | p95 latency | $/query |
 |---|---|---|---|---|---|---|
 | Dense only (baseline) | 0.782 | 0.710 | TBD | TBD | 269 ms (retrieval) | TBD |
-| + BM25 hybrid (RRF) | TBD | TBD | TBD | TBD | TBD | TBD |
-| + Reranker | TBD | TBD | TBD | TBD | TBD | TBD |
+| BM25 only (reference) | 0.837 | 0.692 | TBD | TBD | 9 ms (retrieval) | TBD |
+| + BM25 hybrid (RRF) | 0.881 | 0.781 | TBD | TBD | 240 ms (retrieval) | TBD |
+| + Reranker (`bge-reranker-v2-m3`, top 30) | 0.929 | 0.850 | TBD | TBD | 42.5 s (retrieval, CPU) | TBD |
 | + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD |
 
-Retrieval metrics are document-level on the 42 answerable questions of golden set v1 (50 items). Faithfulness, abstain accuracy and cost need answer generation, which starts in M4.
+Retrieval metrics are document-level on the 42 answerable questions of golden set v1 (50 items). Faithfulness, abstain accuracy and cost need answer generation, which starts in M4. All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
 
 **Failure attribution:** tag each failed question by where it broke (retrieval, context assembly or generation) instead of reporting one accuracy number.
 
@@ -73,7 +74,7 @@ Retrieval metrics are document-level on the 42 answerable questions of golden se
 ## Milestones
 
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
-2. **M2:** add hybrid search, RRF and the reranker; ablation table v1.
+2. **M2:** add hybrid search, RRF and the reranker; ablation table v1. _Done._
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions.
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration.
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
@@ -88,10 +89,12 @@ docker compose up -d           # Postgres + pgvector + pg_search
 uv run rag fetch-docs -v 1.36  # sparse clone of kubernetes/website release-1.36
 uv run rag index -v 1.36 --section concepts --section tasks
 uv run rag query "how do startup probes work" -v 1.36
-uv run rag eval --golden evals/golden/k8s.jsonl --config dense-baseline
+uv run rag eval --retriever dense                     # one ablation row per config
+uv run rag eval --retriever hybrid
+uv run rag eval --retriever hybrid --rerank BAAI/bge-reranker-v2-m3   # ~2.3 GB, slow on CPU
 ```
 
-No Docker? Set `RAG_STORE=local:data/index` for a file-based index with exact search.
+No Docker? Set `RAG_STORE=local:data/index` for a file-based index with exact dense search and an in-memory BM25 index. Its tokenizer is not ParadeDB's, so BM25 scores can differ slightly between the two stores; the M1 and M2 numbers above come from the local store.
 Tests run offline with a hashing embedder: `uv run pytest`.
 
 Supported doc releases: 1.33–1.36 (the `release-1.x` branches of kubernetes/website).
@@ -103,6 +106,25 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 ```
 
 ## Results
+
+### Hybrid search and reranking (M2)
+
+Reports: [`bm25`](evals/reports/20261204T150042Z-bm25.md), [`hybrid`](evals/reports/20261204T150113Z-hybrid.md), [`hybrid-rerank`](evals/reports/20261204T153357Z-hybrid-rerank.md). Same index, golden set and machine as the baseline.
+
+| Config | Recall@5 | nDCG@5 | Hit@1 | MRR@10 | Misses | p50 / p95 latency |
+|---|---|---|---|---|---|---|
+| Dense (BGE-M3) | 0.782 | 0.710 | 0.619 | 0.740 | 5 | 215 ms / 269 ms |
+| BM25 | 0.837 | 0.692 | 0.548 | 0.670 | 5 | 5 ms / 9 ms |
+| Hybrid (RRF, k=60) | 0.881 | 0.781 | 0.690 | 0.788 | 3 | 206 ms / 240 ms |
+| Hybrid + rerank (top 30) | **0.929** | **0.850** | **0.786** | **0.856** | 2 | 35.8 s / 42.5 s |
+
+By question type, hybrid + rerank reaches Recall@5 1.000 on exact strings (dense: 0.893), 0.900 on single-hop (0.717) and 0.875 on multi-hop (0.750).
+
+**What changed:**
+- **BM25 alone beats dense on recall** (0.837 vs 0.782) but ranks worse (nDCG 0.692 vs 0.710, Hit@1 0.548 vs 0.619). The two find different pages, so fusing them lifts every metric. Hybrid latency is the dense query plus about 5 ms.
+- **The reranker fixes ranking:** Hit@1 goes from 0.690 to 0.786, and multi-hop Hit@1 reaches 1.000. It recovered both misses the baseline analysis put on ranking (StatefulSet, sidecar containers) and the kubelet-port exact fact.
+- **It costs latency on CPU:** 30 query–chunk pairs through a 568M-parameter cross-encoder take about 36 s per question on this laptop. That is fine for an offline ablation and not a serving setup. Next options: fewer candidates, a smaller reranker, a GPU, or a hosted reranker, each measured as its own row.
+- **Remaining misses:** "node low on memory" (node-pressure eviction, rank 7) is still a vocabulary gap. "What DNS name can pods use to reach my Service" dropped from rank 5 to 8 after reranking, because the Service pages also discuss DNS names; this is the one question reranking made worse. Both are candidates for Contextual Retrieval in M4.
 
 ### Dense baseline (M1)
 
