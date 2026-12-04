@@ -1,0 +1,20 @@
+services:
+  db:
+    # ParadeDB = Postgres + pgvector + pg_search (BM25), so M2 hybrid search needs no new service.
+    image: paradedb/paradedb:0.27.1-pg17
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

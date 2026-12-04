@@ -1,0 +1,32 @@
+"""Vector store interface. Every store also records which embedder built it."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Protocol
+
+import numpy as np
+
+from rag.models import Chunk, SearchHit
+
+
+class EmbedderMismatchError(RuntimeError):
+    """The index was built with a different embedder than the one in use now."""
+
+
+class VectorStore(Protocol):
+    def check_embedder(self, name: str, dim: int) -> None:
+        """Record the embedder on first use; raise EmbedderMismatchError if it changed."""
+
+    def upsert(self, chunks: Sequence[Chunk], vectors: np.ndarray) -> None: ...
+
+    def delete(self, chunk_ids: Sequence[str]) -> None: ...
+
+    def hashes(self, version: str) -> dict[str, str]:
+        """chunk_id -> content_hash for one version, used for incremental indexing."""
+
+    def search(self, query: np.ndarray, k: int, version: str | None = None) -> list[SearchHit]: ...
+
+    def count(self, version: str | None = None) -> int: ...
+
+    def close(self) -> None: ...
