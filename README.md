@@ -1,4 +1,4 @@
-# 01 — Production RAG: Versioned Docs Assistant
+# Production RAG: Versioned Docs Assistant
 
 > Status: **M1 done**: Kubernetes 1.36 docs indexed (1,173 pages, 7,155 chunks), 50-question golden set, dense baseline measured. Next: M2 (hybrid + reranker). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
@@ -77,7 +77,7 @@ Retrieval metrics are document-level on the 42 answerable questions of golden se
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions.
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration.
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
-6. **M6 (optional):** expose retrieval as an **MCP server** so project 02 can call it.
+6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
 
 ## Quickstart
 
