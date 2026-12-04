@@ -1,0 +1,4 @@
+{"id": "fx-001", "question": "What values can restartPolicy take and which is the default?", "type": "exact_string", "version": "1.36", "relevant_doc_ids": ["concepts/workloads/pods/pod-lifecycle"]}
+{"id": "fx-002", "question": "How do I configure a TCP liveness probe on a container port?", "type": "single_hop", "version": "1.36", "relevant_doc_ids": ["tasks/configure-pod-container/configure-liveness-readiness-startup-probes"]}
+{"id": "fx-003", "question": "How do startup probes protect slow starting containers?", "type": "single_hop", "version": "1.36", "relevant_doc_ids": ["tasks/configure-pod-container/configure-liveness-readiness-startup-probes"]}
+{"id": "fx-004", "question": "What is the pricing of the managed Kubernetes control plane?", "type": "unanswerable", "version": "1.36"}

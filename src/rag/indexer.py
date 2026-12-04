@@ -1,0 +1,61 @@
+"""Incremental indexing: embed only new or changed chunks, delete chunks that disappeared."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from pydantic import BaseModel
+
+from rag.embed import Embedder
+from rag.models import Chunk
+from rag.store.base import VectorStore
+
+
+class IndexStats(BaseModel):
+    version: str
+    added: int = 0
+    updated: int = 0
+    deleted: int = 0
+    unchanged: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.added + self.updated + self.unchanged
+
+
+def index_chunks(
+    chunks: Sequence[Chunk],
+    embedder: Embedder,
+    store: VectorStore,
+    version: str,
+    batch_size: int = 64,
+) -> IndexStats:
+    if any(c.version != version for c in chunks):
+        raise ValueError(f"All chunks must belong to version {version}")
+    store.check_embedder(embedder.name, embedder.dim)
+
+    existing = store.hashes(version)
+    stats = IndexStats(version=version)
+    todo: list[Chunk] = []
+    for chunk in chunks:
+        previous = existing.get(chunk.chunk_id)
+        if previous is None:
+            stats.added += 1
+            todo.append(chunk)
+        elif previous != chunk.content_hash:
+            stats.updated += 1
+            todo.append(chunk)
+        else:
+            stats.unchanged += 1
+
+    # Deletion propagation: anything indexed for this version that is no longer in the source.
+    current_ids = {c.chunk_id for c in chunks}
+    stale = [chunk_id for chunk_id in existing if chunk_id not in current_ids]
+    if stale:
+        store.delete(stale)
+        stats.deleted = len(stale)
+
+    for start in range(0, len(todo), batch_size):
+        batch = todo[start : start + batch_size]
+        store.upsert(batch, embedder.embed_documents([c.embed_text() for c in batch]))
+    return stats

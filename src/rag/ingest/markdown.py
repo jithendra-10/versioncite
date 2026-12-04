@@ -1,0 +1,208 @@
+"""Markdown cleaning and structure-aware chunking.
+
+Kubernetes docs are Hugo markdown: YAML front matter, shortcodes such as
+``{{< glossary_tooltip text="Pods" term_id="pod" >}}`` and fenced code blocks.
+We turn shortcodes into plain text (keeping version facts like feature-state),
+then split by headings so each chunk is one coherent section.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+import yaml
+
+_FRONT_MATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_SHORTCODE_RE = re.compile(r"\{\{([<%])\s*(/?)([\w-]+)(.*?)\s*[>%]\}\}", re.DOTALL)
+_ATTR_RE = re.compile(r'([\w-]+)\s*=\s*"([^"]*)"')
+_QUOTED_RE = re.compile(r'"([^"]*)"')
+_HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+_FENCE_RE = re.compile(r"^[ \t]*(```|~~~)")
+_MANY_BLANKS_RE = re.compile(r"\n{3,}")
+
+# {{% heading "prerequisites" %}} renders as fixed English headings.
+_HUGO_HEADINGS = {
+    "prerequisites": "Before you begin",
+    "objectives": "Objectives",
+    "lessoncontent": "Lesson content",
+    "cleanup": "Clean up",
+    "whatsnext": "What's next",
+    "synopsis": "Synopsis",
+    "options": "Options",
+    "seealso": "See also",
+}
+_CALLOUTS = {"note", "caution", "warning"}
+
+
+def split_front_matter(text: str) -> tuple[dict, str]:
+    """Return (metadata, body). Bad or missing front matter gives an empty dict."""
+    text = text.lstrip("﻿")
+    match = _FRONT_MATTER_RE.match(text)
+    if not match:
+        return {}, text
+    try:
+        meta = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError:
+        meta = {}
+    return (meta if isinstance(meta, dict) else {}), text[match.end() :]
+
+
+def _render_shortcode(match: re.Match[str]) -> str:
+    closing, name, args = match.group(2), match.group(3).lower(), match.group(4)
+    if closing:
+        return ""
+    attrs = dict(_ATTR_RE.findall(args))
+    if name == "glossary_tooltip":
+        return attrs.get("text") or attrs.get("term_id", "")
+    if name == "feature-state":
+        version = attrs.get("for_k8s_version", "").strip()
+        state = attrs.get("state", "").strip()
+        parts = [
+            p
+            for p in (f"Kubernetes {version}" if version else "", f"[{state}]" if state else "")
+            if p
+        ]
+        return f"(Feature state: {' '.join(parts)})" if parts else ""
+    if name == "heading":
+        quoted = _QUOTED_RE.search(args)
+        key = quoted.group(1) if quoted else ""
+        return _HUGO_HEADINGS.get(key, key)
+    if name in _CALLOUTS:
+        return f"**{name.capitalize()}:** "
+    if name in {"codenew", "code_sample", "code"}:
+        file = attrs.get("file")
+        return f"(Example file: {file})" if file else ""
+    # Layout-only shortcodes (tabs, toc, skip, ...): drop the tag, keep inner content.
+    return ""
+
+
+def clean_hugo(body: str) -> str:
+    """Strip HTML comments and render Hugo shortcodes to plain text."""
+    body = _COMMENT_RE.sub("", body)
+    body = _SHORTCODE_RE.sub(_render_shortcode, body)
+    return _MANY_BLANKS_RE.sub("\n\n", body).strip()
+
+
+def strip_inline_markdown(text: str) -> str:
+    """Heading text for display: drop links, code ticks and emphasis."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    return text.replace("`", "").replace("**", "").replace("*", "").strip()
+
+
+def slugify(heading: str) -> str:
+    """Approximate Hugo's anchor ids: lowercase, punctuation removed, spaces to hyphens."""
+    text = strip_inline_markdown(heading).lower()
+    text = re.sub(r"[^\w\s-]", "", text)
+    return re.sub(r"\s+", "-", text).strip("-")
+
+
+@dataclass
+class Section:
+    path: list[str]  # heading path, outermost first; empty for the intro
+    anchor: str
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines).strip()
+
+
+def split_sections(body: str, max_level: int = 3) -> list[Section]:
+    """Split on headings up to ``max_level``. Headings inside code fences are ignored."""
+    sections: list[Section] = []
+    stack: list[tuple[int, str]] = []
+    current = Section(path=[], anchor="")
+    fence: str | None = None
+
+    for line in body.splitlines():
+        fence_match = _FENCE_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            current.lines.append(line)
+            continue
+        if fence is None:
+            heading = _HEADING_RE.match(line)
+            if heading and len(heading.group(1)) <= max_level:
+                level, title = len(heading.group(1)), heading.group(2).strip()
+                sections.append(current)
+                while stack and stack[-1][0] >= level:
+                    stack.pop()
+                stack.append((level, strip_inline_markdown(title)))
+                current = Section(path=[h for _, h in stack], anchor=slugify(title))
+                continue
+        current.lines.append(line)
+
+    sections.append(current)
+    return [s for s in sections if s.text]
+
+
+def _blocks(text: str) -> list[str]:
+    """Paragraph-level blocks; a fenced code block is never split across blocks."""
+    blocks: list[str] = []
+    current: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines():
+        fence_match = _FENCE_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+        if fence is None and not line.strip() and not fence_match:
+            if current:
+                blocks.append("\n".join(current))
+                current = []
+            continue
+        current.append(line)
+    if current:
+        blocks.append("\n".join(current))
+    return blocks
+
+
+def pack(text: str, max_chars: int) -> list[str]:
+    """Greedily pack paragraph blocks into pieces of at most ``max_chars``.
+
+    A single block longer than the limit (a big code sample) is cut on line breaks.
+    """
+    if len(text) <= max_chars:
+        return [text]
+    pieces: list[str] = []
+    current = ""
+    for block in _blocks(text):
+        candidates = [block] if len(block) <= max_chars else _hard_split(block, max_chars)
+        for part in candidates:
+            if current and len(current) + 2 + len(part) > max_chars:
+                pieces.append(current)
+                current = part
+            else:
+                current = f"{current}\n\n{part}" if current else part
+    if current:
+        pieces.append(current)
+    return pieces
+
+
+def _hard_split(block: str, max_chars: int) -> list[str]:
+    parts: list[str] = []
+    current = ""
+    for line in block.splitlines():
+        while len(line) > max_chars:  # pathological single line
+            if current:
+                parts.append(current)
+                current = ""
+            parts.append(line[:max_chars])
+            line = line[max_chars:]
+        if current and len(current) + 1 + len(line) > max_chars:
+            parts.append(current)
+            current = line
+        else:
+            current = f"{current}\n{line}" if current else line
+    if current:
+        parts.append(current)
+    return parts

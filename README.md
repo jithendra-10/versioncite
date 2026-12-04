@@ -1,6 +1,6 @@
 # 01 — Production RAG: Versioned Docs Assistant
 
-> Status: **planning**. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M1 in progress**: ingestion, chunking, dense retrieval and the eval harness are built and tested on sample docs. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -76,6 +76,23 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration.
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
 6. **M6 (optional):** expose retrieval as an **MCP server** so project 02 can call it.
+
+## Quickstart
+
+```powershell
+uv sync --extra embed          # BGE-M3 needs the 'embed' extra (pulls in torch)
+copy .env.example .env
+docker compose up -d           # Postgres + pgvector + pg_search
+uv run rag fetch-docs -v 1.36  # sparse clone of kubernetes/website release-1.36
+uv run rag index -v 1.36 --section concepts --section tasks
+uv run rag query "how do startup probes work" -v 1.36
+uv run rag eval --golden evals/golden/k8s.jsonl --config dense-baseline
+```
+
+No Docker? Set `RAG_STORE=local:data/index` for a file-based index with exact search.
+Tests run offline with a hashing embedder: `uv run pytest`.
+
+Supported doc releases: 1.33–1.36 (the `release-1.x` branches of kubernetes/website).
 
 ## Planned layout
 

@@ -1,0 +1,30 @@
+"""Runtime settings, read from environment variables (prefix RAG_) or a .env file."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="RAG_", env_file=".env", extra="ignore")
+
+    # "postgres" uses database_url; "local:<dir>" keeps a file-backed index (no Docker needed).
+    store: str = "postgres"
+    database_url: str = "postgresql://rag:rag@localhost:5432/rag"
+
+    # A sentence-transformers model id, or "hash" / "hash:<dim>" for the offline test embedder.
+    embedder: str = "BAAI/bge-m3"
+
+    raw_dir: Path = Path("data/raw")
+    reports_dir: Path = Path("evals/reports")
+
+    chunk_max_chars: int = 2000
+
+    def docs_root(self, version: str) -> Path:
+        return self.raw_dir / f"website-{version}" / "content" / "en" / "docs"
+
+
+def get_settings() -> Settings:
+    return Settings()
