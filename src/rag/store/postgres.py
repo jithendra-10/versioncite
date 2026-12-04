@@ -1,4 +1,4 @@
-"""PostgreSQL + pgvector store (ParadeDB image, so pg_search BM25 is ready for M2)."""
+"""PostgreSQL store: pgvector for dense search, ParadeDB pg_search for BM25."""
 
 from __future__ import annotations
 
@@ -36,9 +36,16 @@ class PostgresStore:
                 url          text NOT NULL,
                 text         text NOT NULL,
                 content_hash text NOT NULL,
+                search_text  text NOT NULL,
                 embedding    vector({int(dim)}) NOT NULL
             )
             """
+        )
+        # search_text is Chunk.embed_text() ("Title > Section" + text): what the embedder sees.
+        self.conn.execute("CREATE EXTENSION IF NOT EXISTS pg_search")
+        self.conn.execute(
+            "CREATE INDEX IF NOT EXISTS chunks_bm25 ON chunks "
+            "USING bm25 (chunk_id, search_text) WITH (key_field = 'chunk_id')"
         )
         self.conn.execute("CREATE INDEX IF NOT EXISTS chunks_version_idx ON chunks (version)")
         self.conn.execute(
@@ -72,6 +79,7 @@ class PostgresStore:
                 c.url,
                 c.text,
                 c.content_hash,
+                c.embed_text(),
                 np.asarray(v, dtype=np.float32),
             )
             for c, v in zip(chunks, vectors, strict=True)
@@ -79,13 +87,14 @@ class PostgresStore:
         with self.conn.cursor() as cur:
             cur.executemany(
                 f"""
-                INSERT INTO chunks ({_COLUMNS}, embedding)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO chunks ({_COLUMNS}, search_text, embedding)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (chunk_id) DO UPDATE SET
                     doc_id = EXCLUDED.doc_id, version = EXCLUDED.version,
                     title = EXCLUDED.title, section = EXCLUDED.section,
                     anchor = EXCLUDED.anchor, url = EXCLUDED.url, text = EXCLUDED.text,
-                    content_hash = EXCLUDED.content_hash, embedding = EXCLUDED.embedding
+                    content_hash = EXCLUDED.content_hash,
+                    search_text = EXCLUDED.search_text, embedding = EXCLUDED.embedding
                 """,
                 rows,
             )
@@ -114,15 +123,24 @@ class PostgresStore:
             """,
             {"q": q, "v": version, "k": k},
         ).fetchall()
-        fields = _COLUMNS.split(", ")
-        return [
-            SearchHit(
-                chunk=Chunk(**dict(zip(fields, row[:-1], strict=True))),
-                score=float(row[-1]),
-                rank=rank,
-            )
-            for rank, row in enumerate(rows, start=1)
-        ]
+        return _hits(rows)
+
+    def text_search(self, query: str, k: int, version: str | None = None) -> list[SearchHit]:
+        if not self._has_chunks_table():
+            return []
+        # ||| is ParadeDB's match-any operator: the query is tokenized, not parsed, so
+        # punctuation in a user question cannot break it.
+        rows = self.conn.execute(
+            f"""
+            SELECT {_COLUMNS}, pdb.score(chunk_id) AS score
+            FROM chunks
+            WHERE search_text ||| %(t)s AND (%(v)s::text IS NULL OR version = %(v)s)
+            ORDER BY score DESC, chunk_id
+            LIMIT %(k)s
+            """,
+            {"t": query, "v": version, "k": k},
+        ).fetchall()
+        return _hits(rows)
 
     def count(self, version: str | None = None) -> int:
         if not self._has_chunks_table():
@@ -142,3 +160,16 @@ class PostgresStore:
 
     def close(self) -> None:
         self.conn.close()
+
+
+def _hits(rows: list[tuple]) -> list[SearchHit]:
+    """Rows of (_COLUMNS..., score) to ranked hits."""
+    fields = _COLUMNS.split(", ")
+    return [
+        SearchHit(
+            chunk=Chunk(**dict(zip(fields, row[:-1], strict=True))),
+            score=float(row[-1]),
+            rank=rank,
+        )
+        for rank, row in enumerate(rows, start=1)
+    ]

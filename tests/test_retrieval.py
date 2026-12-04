@@ -1,0 +1,126 @@
+"""BM25, reciprocal rank fusion and reranking, offline."""
+
+import shutil
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from rag.embed import HashEmbedder
+from rag.indexer import index_chunks
+from rag.ingest.k8s_docs import build_chunks
+from rag.lexical import BM25Index, tokenize
+from rag.models import Chunk, SearchHit
+from rag.retrieval import (
+    BM25Retriever,
+    DenseRetriever,
+    HybridRetriever,
+    RerankingRetriever,
+    rrf_fuse,
+)
+from rag.store.local import LocalStore
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PROBES = "tasks/configure-pod-container/configure-liveness-readiness-startup-probes"
+VERSION = "1.36"
+
+
+def _chunk(chunk_id: str, text: str = "x") -> Chunk:
+    return Chunk(
+        chunk_id=chunk_id,
+        doc_id=chunk_id,
+        version=VERSION,
+        title=chunk_id,
+        section="",
+        anchor="",
+        url=f"https://example.test/{chunk_id}",
+        text=text,
+        content_hash="0",
+    )
+
+
+def _hits(*ids: str) -> list[SearchHit]:
+    return [SearchHit(chunk=_chunk(i), score=0.0, rank=r) for r, i in enumerate(ids, start=1)]
+
+
+def test_tokenize_splits_camel_case_and_drops_stopwords():
+    tokens = tokenize("How do I set runAsNonRoot on the kube-apiserver?")
+    assert "runasnonroot" in tokens and {"run", "non", "root"} <= set(tokens)
+    assert {"kube", "apiserver", "set"} <= set(tokens)
+    assert not {"how", "do", "i", "on", "the"} & set(tokens)
+
+
+def test_bm25_prefers_rare_terms_and_shorter_docs():
+    index = BM25Index(
+        ["a", "b", "c"],
+        [
+            "pod pod pod container",
+            "pod eviction under node memory pressure",
+            "pod " * 50 + "eviction",
+        ],
+    )
+    ranked = index.search("node pressure eviction", k=3)
+    assert [doc for doc, _ in ranked][:2] == ["b", "c"]
+    assert index.search("nothing matches this", k=3) == []
+    assert BM25Index([], []).search("pod", k=3) == []
+
+
+def test_rrf_rewards_agreement_and_is_deterministic():
+    fused = rrf_fuse([_hits("a", "b", "c"), _hits("c", "b", "d")], k=4)
+    # c (ranks 3 and 1) edges out b (2 and 2); both beat docs only one list found.
+    assert [h.chunk.chunk_id for h in fused] == ["c", "b", "a", "d"]
+    assert [h.rank for h in fused] == [1, 2, 3, 4]
+    assert fused[0].score == pytest.approx(1 / 63 + 1 / 61)
+    assert fused[1].score == pytest.approx(2 / 62)
+    # A tie keeps first-seen order.
+    assert [h.chunk.chunk_id for h in rrf_fuse([_hits("x"), _hits("y")], k=2)] == ["x", "y"]
+
+
+class _KeywordReranker:
+    """Scores a text by how often it contains the word 'startup'."""
+
+    name = "fake-reranker"
+
+    def score(self, query: str, texts: Sequence[str]) -> list[float]:
+        return [float(t.lower().count("startup")) for t in texts]
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> LocalStore:
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    s = LocalStore(tmp_path / "index")
+    index_chunks(build_chunks(docs, VERSION, max_chars=400), HashEmbedder(), s, VERSION)
+    return s
+
+
+def test_bm25_and_hybrid_retrievers_on_local_store(store: LocalStore):
+    bm25 = BM25Retriever(store)
+    hits = bm25.retrieve("periodSeconds failureThreshold", k=3, version=VERSION)
+    assert hits[0].chunk.doc_id == PROBES
+    assert bm25.retrieve("periodSeconds", k=3, version="0.0") == []
+
+    hybrid = HybridRetriever([DenseRetriever(HashEmbedder(), store), bm25], candidates=10)
+    assert hybrid.name == "rrf(dense[hash:256], bm25)"
+    fused = hybrid.retrieve("startup probe failureThreshold", k=5, version=VERSION)
+    assert len(fused) == 5 and fused[0].chunk.doc_id == PROBES
+    with pytest.raises(ValueError):
+        HybridRetriever([bm25])
+
+
+def test_bm25_index_is_rebuilt_after_writes(store: LocalStore):
+    assert store.text_search("zebrafish", k=3) == []
+    store.upsert([_chunk("1.36:new:0", "zebrafish sidecar")], HashEmbedder().embed_documents(["z"]))
+    assert store.text_search("zebrafish", k=3)[0].chunk.chunk_id == "1.36:new:0"
+    store.delete(["1.36:new:0"])
+    assert store.text_search("zebrafish", k=3) == []
+
+
+def test_reranker_reorders_first_stage_candidates(store: LocalStore):
+    first = BM25Retriever(store)
+    reranked = RerankingRetriever(first, _KeywordReranker(), candidates=10)
+    hits = reranked.retrieve("probe", k=3, version=VERSION)
+    assert len(hits) == 3 and [h.rank for h in hits] == [1, 2, 3]
+    assert "startup" in hits[0].chunk.embed_text().lower()
+    assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
+    assert reranked.name == "rerank[fake-reranker, top 10](bm25)"

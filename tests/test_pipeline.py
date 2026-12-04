@@ -10,7 +10,7 @@ from rag.embed import HashEmbedder
 from rag.evals.runner import load_golden, render_markdown, run_retrieval_eval, write_report
 from rag.indexer import index_chunks
 from rag.ingest.k8s_docs import build_chunks
-from rag.retrieval import DenseRetriever
+from rag.retrieval import BM25Retriever, DenseRetriever
 from rag.store.base import EmbedderMismatchError
 from rag.store.local import LocalStore
 
@@ -117,5 +117,13 @@ def test_postgres_store_roundtrip(docs: Path):
             "TCP liveness probe container port", k=3, version=VERSION
         )
         assert hits[0].chunk.doc_id.startswith("tasks/configure-pod-container/")
+
+        bm25 = BM25Retriever(store)
+        keyword = bm25.retrieve("periodSeconds failureThreshold", k=3, version=VERSION)
+        assert keyword and keyword[0].chunk.doc_id == PROBES
+        assert [h.rank for h in keyword] == list(range(1, len(keyword) + 1))
+        assert bm25.retrieve("periodSeconds", k=3, version="0.0") == []
+        # Punctuation in a user question must not reach a query parser.
+        assert bm25.retrieve("what's a probe? (TCP: port)", k=3) is not None
     finally:
         store.close()

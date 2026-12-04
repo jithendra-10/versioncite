@@ -25,7 +25,11 @@ class VectorStore(Protocol):
     def hashes(self, version: str) -> dict[str, str]:
         """chunk_id -> content_hash for one version, used for incremental indexing."""
 
-    def search(self, query: np.ndarray, k: int, version: str | None = None) -> list[SearchHit]: ...
+    def search(self, query: np.ndarray, k: int, version: str | None = None) -> list[SearchHit]:
+        """Dense search: nearest chunks to a query embedding."""
+
+    def text_search(self, query: str, k: int, version: str | None = None) -> list[SearchHit]:
+        """BM25 keyword search over title, section and text."""
 
     def count(self, version: str | None = None) -> int: ...
 

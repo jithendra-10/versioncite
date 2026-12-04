@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from rag.lexical import BM25Index
 from rag.models import Chunk, SearchHit
 from rag.store.base import EmbedderMismatchError
 
@@ -21,6 +22,7 @@ class LocalStore:
         self._vectors: dict[str, np.ndarray] = {}
         self._meta: dict[str, str] = {}
         self._dirty = False
+        self._bm25: dict[str | None, BM25Index] = {}  # per version, rebuilt after writes
         self._load()
 
     # -- persistence -------------------------------------------------------
@@ -64,12 +66,14 @@ class LocalStore:
             self._chunks[chunk.chunk_id] = chunk
             self._vectors[chunk.chunk_id] = np.asarray(vec, dtype=np.float32)
         self._dirty = True
+        self._bm25.clear()
 
     def delete(self, chunk_ids: Sequence[str]) -> None:
         for chunk_id in chunk_ids:
             self._chunks.pop(chunk_id, None)
             self._vectors.pop(chunk_id, None)
         self._dirty = True
+        self._bm25.clear()
 
     def hashes(self, version: str) -> dict[str, str]:
         return {i: c.content_hash for i, c in self._chunks.items() if c.version == version}
@@ -84,6 +88,17 @@ class LocalStore:
         return [
             SearchHit(chunk=self._chunks[ids[j]], score=float(scores[j]), rank=r)
             for r, j in enumerate(order, start=1)
+        ]
+
+    def text_search(self, query: str, k: int, version: str | None = None) -> list[SearchHit]:
+        index = self._bm25.get(version)
+        if index is None:
+            chunks = [c for c in self._chunks.values() if version is None or c.version == version]
+            index = BM25Index([c.chunk_id for c in chunks], [c.embed_text() for c in chunks])
+            self._bm25[version] = index
+        return [
+            SearchHit(chunk=self._chunks[chunk_id], score=score, rank=r)
+            for r, (chunk_id, score) in enumerate(index.search(query, k), start=1)
         ]
 
     def count(self, version: str | None = None) -> int:

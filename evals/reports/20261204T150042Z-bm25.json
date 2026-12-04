@@ -1,0 +1,1123 @@
+{
+  "config": "bm25",
+  "retriever": "bm25",
+  "golden_file": "evals/golden/k8s.jsonl",
+  "created_at": "2026-12-04T15:00:42Z",
+  "n_items": 50,
+  "n_scored": 42,
+  "overall": {
+    "recall@5": 0.8373015873015872,
+    "ndcg@5": 0.6922569864627584,
+    "hit@1": 0.5476190476190477,
+    "mrr@10": 0.6698696145124716
+  },
+  "by_type": {
+    "exact_string": {
+      "recall@5": 0.8571428571428571,
+      "ndcg@5": 0.6972756790816368,
+      "hit@1": 0.5,
+      "mrr@10": 0.6649659863945578
+    },
+    "multi_hop": {
+      "recall@5": 0.9375,
+      "ndcg@5": 0.8409450276091005,
+      "hit@1": 0.75,
+      "mrr@10": 0.8229166666666666
+    },
+    "single_hop": {
+      "recall@5": 0.7833333333333333,
+      "ndcg@5": 0.6292686851710066,
+      "hit@1": 0.5,
+      "mrr@10": 0.6120833333333333
+    }
+  },
+  "latency_ms": {
+    "p50": 4.54,
+    "p95": 9.27
+  },
+  "items": [
+    {
+      "id": "k8s-s01",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/pods/pod-lifecycle",
+        "reference/command-line-tools-reference/feature-gates/KubeletCrashLoopBackOffMax",
+        "reference/command-line-tools-reference/feature-gates/ReduceDefaultCrashLoopBackOffDecay",
+        "setup/production-environment/tools/kubeadm/troubleshooting-kubeadm",
+        "tutorials/security/seccomp",
+        "tasks/debug/debug-application/debug-init-containers",
+        "tasks/run-application/configure-pdb",
+        "tasks/configure-pod-container/assign-memory-resource",
+        "tasks/debug/debug-application/debug-running-pod",
+        "concepts/containers/images"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/pod-lifecycle"
+      ],
+      "latency_ms": 729.84
+    },
+    {
+      "id": "k8s-s02",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/controllers/deployment",
+        "reference/using-api/deprecation-policy",
+        "tasks/run-application/update-deployment-rolling",
+        "concepts/cluster-administration/compatibility-version",
+        "reference/command-line-tools-reference/kube-scheduler",
+        "concepts/cluster-administration/system-metrics",
+        "concepts/workloads/controllers/statefulset",
+        "tutorials/kubernetes-basics/update/update-intro",
+        "reference/command-line-tools-reference/kube-controller-manager",
+        "tasks/administer-cluster/kms-provider"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/deployment"
+      ],
+      "latency_ms": 2.98
+    },
+    {
+      "id": "k8s-s03",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 0.6666666666666666,
+        "ndcg@5": 0.41618115554873086,
+        "hit@1": 0.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "retrieved_doc_ids": [
+        "tasks/manage-daemon/pods-some-nodes",
+        "reference/command-line-tools-reference/feature-gates/CSIMigrationAzureDisk",
+        "tasks/configure-pod-container/assign-pods-nodes",
+        "concepts/storage/volumes",
+        "tasks/configure-pod-container/assign-pods-nodes-using-node-affinity",
+        "concepts/cluster-administration/swap-memory-management",
+        "concepts/storage/dynamic-provisioning",
+        "concepts/scheduling-eviction/taint-and-toleration",
+        "concepts/scheduling-eviction/assign-pod-node",
+        "tutorials/kubernetes-basics/explore/explore-intro"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/assign-pod-node",
+        "tasks/configure-pod-container/assign-pods-nodes",
+        "tasks/configure-pod-container/assign-pods-nodes-using-node-affinity"
+      ],
+      "latency_ms": 4.46
+    },
+    {
+      "id": "k8s-s04",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 0.0,
+        "ndcg@5": 0.0,
+        "hit@1": 0.0,
+        "mrr@10": 0.125
+      },
+      "retrieved_doc_ids": [
+        "tasks/configure-pod-container/assign-memory-resource",
+        "reference/node/node-status",
+        "concepts/cluster-administration/node-autoscaling",
+        "concepts/configuration/manage-resources-containers",
+        "concepts/workloads/pods/pod-qos",
+        "concepts/cluster-administration/swap-memory-management",
+        "reference/command-line-tools-reference/feature-gates/MemoryQoS",
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "tasks/manage-daemon/pods-some-nodes",
+        "reference/node/what-happens-on-restart"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction"
+      ],
+      "latency_ms": 5.03
+    },
+    {
+      "id": "k8s-s05",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/controllers/statefulset",
+        "reference/access-authn-authz/admission-controllers",
+        "tasks/run-application/run-single-instance-stateful-application",
+        "concepts/storage/persistent-volumes",
+        "concepts/security/multi-tenancy",
+        "concepts/storage/ephemeral-volumes",
+        "concepts/workloads/controllers",
+        "tasks/run-application/run-replicated-stateful-application",
+        "tutorials/services/connect-applications-service",
+        "concepts/workloads"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/statefulset"
+      ],
+      "latency_ms": 5.52
+    },
+    {
+      "id": "k8s-s06",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.5012658353418871,
+        "hit@1": 0.0,
+        "mrr@10": 0.25
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/controllers/job",
+        "reference/glossary/job",
+        "tasks/job/indexed-parallel-processing-static",
+        "tasks/job/automated-tasks-with-cron-jobs",
+        "concepts/workloads/controllers/cron-jobs",
+        "tasks/run-application/delete-stateful-set",
+        "reference/using-api/cel",
+        "tasks/run-application/force-delete-stateful-set-pod",
+        "tasks/debug/debug-cluster/audit",
+        "concepts/workloads"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/cron-jobs",
+        "tasks/job/automated-tasks-with-cron-jobs"
+      ],
+      "latency_ms": 2.05
+    },
+    {
+      "id": "k8s-s07",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.43067655807339306,
+        "hit@1": 0.0,
+        "mrr@10": 0.25
+      },
+      "retrieved_doc_ids": [
+        "tasks/run-application/scale-deployment",
+        "concepts/workloads/autoscaling",
+        "tasks/run-application/horizontal-pod-autoscale-walkthrough",
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale",
+        "reference/glossary/horizontal-pod-autoscaler",
+        "concepts/scheduling-eviction/topology-spread-constraints",
+        "concepts/workloads/controllers/deployment",
+        "concepts/workloads/controllers/statefulset",
+        "reference/command-line-tools-reference/feature-gates/HPAScaleToZero",
+        "tasks/administer-cluster/dns-horizontal-autoscaling"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale"
+      ],
+      "latency_ms": 1.51
+    },
+    {
+      "id": "k8s-s08",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.43067655807339306,
+        "hit@1": 0.0,
+        "mrr@10": 0.25
+      },
+      "retrieved_doc_ids": [
+        "tasks/configure-pod-container/create-hostprocess-pod",
+        "concepts/workloads/pods/downward-api",
+        "concepts/workloads/resource-managers",
+        "concepts/configuration/manage-resources-containers",
+        "tasks/administer-cluster/manage-resources/memory-default-namespace",
+        "tasks/configure-pod-container/resize-pod-resources",
+        "tasks/configure-pod-container/assign-pod-level-resources",
+        "tasks/administer-cluster/manage-resources/cpu-default-namespace",
+        "tasks/configure-pod-container/resize-container-resources",
+        "tasks/configure-pod-container/extended-resource"
+      ],
+      "relevant_doc_ids": [
+        "concepts/configuration/manage-resources-containers"
+      ],
+      "latency_ms": 5.6
+    },
+    {
+      "id": "k8s-s09",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 0.5,
+        "ndcg@5": 0.38685280723454163,
+        "hit@1": 0.0,
+        "mrr@10": 0.5
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/resource-managers",
+        "tasks/configure-pod-container/quality-service-pod",
+        "tasks/administer-cluster/memory-manager",
+        "tasks/administer-cluster/topology-manager",
+        "tasks/configure-pod-container/resize-container-resources",
+        "concepts/workloads/pods/pod-qos",
+        "concepts/scheduling-eviction/pod-overhead",
+        "concepts/configuration/manage-resources-containers",
+        "tasks/configure-pod-container/assign-pod-level-resources",
+        "tasks/configure-pod-container/resize-pod-resources"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/pod-qos",
+        "tasks/configure-pod-container/quality-service-pod"
+      ],
+      "latency_ms": 6.94
+    },
+    {
+      "id": "k8s-s10",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/encrypt-data",
+        "tasks/administer-cluster/decrypt-data",
+        "tasks/administer-cluster/kms-provider",
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade",
+        "concepts/security/security-checklist",
+        "concepts/security/secrets-good-practices",
+        "reference/glossary/secret",
+        "tasks/administer-cluster/securing-a-cluster",
+        "tasks/administer-cluster/configure-upgrade-etcd",
+        "tasks/manage-kubernetes-objects/storage-version-migration"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/encrypt-data"
+      ],
+      "latency_ms": 1.16
+    },
+    {
+      "id": "k8s-s11",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/configure-pod-container/pull-image-private-registry",
+        "reference/kubectl/docker-cli-to-kubectl",
+        "concepts/containers/images",
+        "concepts/security/cloud-native-security",
+        "concepts/configuration/secret"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/pull-image-private-registry"
+      ],
+      "latency_ms": 1.95
+    },
+    {
+      "id": "k8s-s12",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/configure-upgrade-etcd",
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade",
+        "tasks/access-application-cluster/configure-access-multiple-clusters",
+        "tasks/administer-cluster/securing-a-cluster",
+        "concepts/workloads/controllers/cron-jobs",
+        "setup/production-environment",
+        "concepts/security/api-server-bypass-risks",
+        "reference/setup-tools/kubeadm/kubeadm-reset",
+        "tasks/configure-pod-container/static-pod",
+        "tasks/administer-cluster/kms-provider"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/configure-upgrade-etcd"
+      ],
+      "latency_ms": 0.45
+    },
+    {
+      "id": "k8s-s13",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.5,
+        "hit@1": 0.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/kubeadm/change-package-repository",
+        "tasks/administer-cluster/cluster-upgrade",
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade",
+        "setup/production-environment/tools/kubeadm/install-kubeadm",
+        "setup/production-environment/tools/kubeadm/create-cluster-kubeadm",
+        "reference/setup-tools/kubeadm/implementation-details",
+        "reference/setup-tools/kubeadm/kubeadm-config",
+        "reference/setup-tools/kubeadm/kubeadm-upgrade",
+        "reference/setup-tools/kubeadm/kubeadm-upgrade-phase",
+        "tasks/tools/install-kubectl-linux"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade"
+      ],
+      "latency_ms": 23.57
+    },
+    {
+      "id": "k8s-s14",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.38685280723454163,
+        "hit@1": 0.0,
+        "mrr@10": 0.2
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/pods/init-containers",
+        "reference/glossary/init-container",
+        "tasks/debug/debug-application/get-shell-running-container",
+        "tasks/access-application-cluster/communicate-containers-same-pod-shared-volume",
+        "concepts/workloads/pods/sidecar-containers",
+        "reference/glossary/sidecar-container",
+        "tasks/manage-kubernetes-objects/declarative-config",
+        "tasks/configure-pod-container/configure-liveness-readiness-startup-probes",
+        "tutorials/kubernetes-basics/explore/explore-intro",
+        "concepts/containers/container-lifecycle-hooks"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/sidecar-containers"
+      ],
+      "latency_ms": 9.31
+    },
+    {
+      "id": "k8s-s15",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 0.0,
+        "ndcg@5": 0.0,
+        "hit@1": 0.0,
+        "mrr@10": 0.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/configure-pod-container/attach-handler-lifecycle-event",
+        "concepts/containers/container-lifecycle-hooks",
+        "concepts/workloads/pods/pod-lifecycle",
+        "tasks/configure-pod-container/user-namespaces",
+        "reference/command-line-tools-reference/feature-gates/ContainerStopSignals",
+        "concepts/workloads/pods/user-namespaces",
+        "tasks/configure-pod-container/configure-volume-storage",
+        "concepts/security/linux-kernel-security-constraints",
+        "tasks/configure-pod-container/configure-pod-initialization",
+        "concepts/security/application-security-checklist"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/security-context"
+      ],
+      "latency_ms": 2.48
+    },
+    {
+      "id": "k8s-s16",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 0.0,
+        "ndcg@5": 0.0,
+        "hit@1": 0.0,
+        "mrr@10": 0.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/namespaces",
+        "tasks/administer-cluster/nodelocaldns",
+        "concepts/workloads/controllers/daemonset",
+        "concepts/overview/working-with-objects/namespaces",
+        "tasks/administer-cluster/dns-custom-nameservers",
+        "reference/glossary/service",
+        "concepts/workloads/controllers/statefulset",
+        "concepts/services-networking/service",
+        "concepts/security/multi-tenancy",
+        "concepts/services-networking/cluster-ip-allocation"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/dns-pod-service"
+      ],
+      "latency_ms": 7.11
+    },
+    {
+      "id": "k8s-s17",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/configure-pod-container/resize-pod-resources",
+        "tasks/configure-pod-container/resize-container-resources",
+        "concepts/workloads/pods/pod-lifecycle",
+        "concepts/configuration/manage-resources-containers",
+        "reference/access-authn-authz/rbac",
+        "concepts/workloads/resource-managers",
+        "reference/command-line-tools-reference/feature-gates/InPlacePodLevelResourcesVerticalScaling",
+        "tasks/debug/debug-cluster/monitor-node-health",
+        "tasks/administer-cluster/manage-resources/cpu-constraint-namespace",
+        "concepts/overview"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/resize-container-resources",
+        "tasks/configure-pod-container/resize-pod-resources"
+      ],
+      "latency_ms": 6.7
+    },
+    {
+      "id": "k8s-s18",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.9197207891481876,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/debug/debug-application/debug-running-pod",
+        "tasks/debug/debug-cluster/kubectl-node-debug",
+        "concepts/workloads/pods/ephemeral-containers",
+        "tasks/configure-pod-container/share-process-namespace",
+        "tasks/debug/debug-cluster/local-debugging",
+        "tasks/debug/debug-application/debug-pods",
+        "tasks/administer-cluster/dns-debugging-resolution",
+        "reference/instrumentation/zpages",
+        "tasks/debug",
+        "tasks/manage-kubernetes-objects/update-api-object-kubectl-patch"
+      ],
+      "relevant_doc_ids": [
+        "tasks/debug/debug-application/debug-running-pod",
+        "concepts/workloads/pods/ephemeral-containers"
+      ],
+      "latency_ms": 5.83
+    },
+    {
+      "id": "k8s-s19",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/services-networking/network-policies",
+        "concepts/security/multi-tenancy",
+        "concepts/services-networking/topology-aware-routing",
+        "reference/access-authn-authz/admission-controllers",
+        "tasks/access-application-cluster/web-ui-dashboard",
+        "tasks/debug/debug-application/debug-service",
+        "concepts/services-networking/ingress",
+        "concepts/scheduling-eviction/topology-spread-constraints",
+        "concepts/security/security-checklist",
+        "reference/networking/virtual-ips"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/network-policies"
+      ],
+      "latency_ms": 4.82
+    },
+    {
+      "id": "k8s-s20",
+      "type": "single_hop",
+      "scores": {
+        "recall@5": 0.5,
+        "ndcg@5": 0.6131471927654584,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/storage/volumes",
+        "reference/node/what-happens-on-restart",
+        "concepts/configuration/manage-resources-containers",
+        "concepts/storage/ephemeral-storage",
+        "reference/command-line-tools-reference/feature-gates/LocalStorageCapacityIsolationFSQuotaMonitoring",
+        "reference/command-line-tools-reference/feature-gates/LocalStorageCapacityIsolation",
+        "tasks/inject-data-application/define-environment-variable-via-file",
+        "concepts/security/linux-security",
+        "tasks/configure-pod-container/configure-volume-storage",
+        "concepts/storage/ephemeral-volumes"
+      ],
+      "relevant_doc_ids": [
+        "concepts/storage/volumes",
+        "concepts/storage/ephemeral-volumes"
+      ],
+      "latency_ms": 5.26
+    },
+    {
+      "id": "k8s-e01",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.5,
+        "hit@1": 0.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "retrieved_doc_ids": [
+        "concepts/cluster-administration/node-shutdown",
+        "concepts/workloads/pods/probes",
+        "concepts/workloads/pods/pod-lifecycle",
+        "concepts/scheduling-eviction/api-eviction",
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "reference/command-line-tools-reference/feature-gates/ProbeTerminationGracePeriod",
+        "tutorials/stateful-application/cassandra",
+        "tasks/run-application/force-delete-stateful-set-pod",
+        "concepts/workloads/pods",
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/pod-lifecycle"
+      ],
+      "latency_ms": 3.36
+    },
+    {
+      "id": "k8s-e02",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 0.0,
+        "ndcg@5": 0.0,
+        "hit@1": 0.0,
+        "mrr@10": 0.16666666666666666
+      },
+      "retrieved_doc_ids": [
+        "tutorials/security/cluster-level-pss",
+        "tutorials/security/ns-level-pss",
+        "reference/labels-annotations-taints",
+        "reference/labels-annotations-taints/audit-annotations",
+        "tasks/configure-pod-container/migrate-from-psp",
+        "tasks/configure-pod-container/enforce-standards-namespace-labels",
+        "concepts/security/pod-security-admission",
+        "concepts/workloads/pods/user-namespaces",
+        "tasks/administer-cluster/securing-a-cluster",
+        "concepts/security/rbac-good-practices"
+      ],
+      "relevant_doc_ids": [
+        "concepts/security/pod-security-admission",
+        "tasks/configure-pod-container/enforce-standards-namespace-labels"
+      ],
+      "latency_ms": 4.95
+    },
+    {
+      "id": "k8s-e03",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/controllers/job",
+        "tasks/job/pod-failure-policy",
+        "reference/instrumentation/metrics",
+        "reference/command-line-tools-reference/feature-gates/JobBackoffLimitPerIndex",
+        "concepts/workloads/controllers/cron-jobs"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/job"
+      ],
+      "latency_ms": 1.76
+    },
+    {
+      "id": "k8s-e04",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/controllers/ttlafterfinished",
+        "concepts/workloads/controllers/job",
+        "concepts/workloads/controllers/cron-jobs",
+        "tasks/job/parallel-processing-expansion",
+        "tasks/job/pod-failure-policy",
+        "concepts/architecture/garbage-collection",
+        "concepts/workloads/pods/init-containers"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/ttlafterfinished",
+        "concepts/workloads/controllers/job"
+      ],
+      "latency_ms": 3.62
+    },
+    {
+      "id": "k8s-e05",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.6309297535714575,
+        "hit@1": 0.0,
+        "mrr@10": 0.5
+      },
+      "retrieved_doc_ids": [
+        "tasks/run-application/update-deployment-rolling",
+        "concepts/workloads/controllers/deployment",
+        "tasks/manage-kubernetes-objects/declarative-config",
+        "tasks/manage-daemon/update-daemon-set",
+        "concepts/workloads/controllers/statefulset",
+        "reference/labels-annotations-taints",
+        "reference/command-line-tools-reference/feature-gates/MaxUnavailableStatefulSet",
+        "tasks/access-application-cluster/connecting-frontend-backend",
+        "reference/using-api/deprecation-guide",
+        "tasks/run-application/run-stateless-application-deployment"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/deployment"
+      ],
+      "latency_ms": 2.65
+    },
+    {
+      "id": "k8s-e06",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/controllers/cron-jobs",
+        "tasks/job/automated-tasks-with-cron-jobs",
+        "reference/labels-annotations-taints",
+        "concepts/workloads/controllers/job",
+        "reference/glossary/cronjob",
+        "reference/command-line-tools-reference/feature-gates/CronJobControllerV2"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/cron-jobs"
+      ],
+      "latency_ms": 3.37
+    },
+    {
+      "id": "k8s-e07",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/services-networking/service",
+        "reference/networking/ports-and-protocols",
+        "reference/networking/virtual-ips",
+        "tasks/access-application-cluster/create-external-load-balancer",
+        "tutorials/services/source-ip",
+        "reference/command-line-tools-reference/feature-gates/ServiceNodePortStaticSubrange",
+        "reference/command-line-tools-reference/kube-proxy",
+        "tutorials/kubernetes-basics/expose/expose-intro",
+        "tasks/access-application-cluster/connecting-frontend-backend",
+        "concepts/services-networking/ingress"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/service"
+      ],
+      "latency_ms": 3.45
+    },
+    {
+      "id": "k8s-e08",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/safely-drain-node",
+        "concepts/workloads/controllers/daemonset",
+        "tasks/manage-daemon/pods-some-nodes",
+        "tutorials/stateful-application/zookeeper",
+        "concepts/workloads/pods/user-namespaces",
+        "concepts/architecture/nodes",
+        "tasks/manage-daemon/create-daemon-set",
+        "tasks/manage-daemon/update-daemon-set",
+        "tasks/manage-daemon/rollback-daemon-set",
+        "tasks/administer-cluster/nodelocaldns"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/safely-drain-node"
+      ],
+      "latency_ms": 8.22
+    },
+    {
+      "id": "k8s-e09",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "tasks/administer-cluster/memory-manager",
+        "tasks/administer-cluster/reserve-compute-resources",
+        "tasks/administer-cluster/kubelet-config-file",
+        "concepts/policy/pid-limiting",
+        "concepts/cluster-administration/swap-memory-management",
+        "concepts/architecture/nodes",
+        "concepts/configuration/manage-resources-containers",
+        "reference/command-line-tools-reference/kubelet",
+        "reference/glossary/infrastructure-resource"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction"
+      ],
+      "latency_ms": 3.93
+    },
+    {
+      "id": "k8s-e10",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/containers/images",
+        "concepts/storage/volumes",
+        "reference/setup-tools/kubeadm/kubeadm-init",
+        "tasks/debug/debug-cluster/topology",
+        "concepts/security/security-checklist",
+        "tasks/configure-pod-container/configure-gmsa",
+        "concepts/policy",
+        "concepts/scheduling-eviction/pod-priority-preemption",
+        "tasks/manage-kubernetes-objects/update-api-object-kubectl-patch",
+        "reference/kubectl/conventions"
+      ],
+      "relevant_doc_ids": [
+        "concepts/containers/images"
+      ],
+      "latency_ms": 2.46
+    },
+    {
+      "id": "k8s-e11",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.5,
+        "hit@1": 0.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "retrieved_doc_ids": [
+        "tasks/debug/debug-cluster/audit",
+        "tasks/inject-data-application/distribute-credentials-secure",
+        "concepts/configuration/secret",
+        "reference/command-line-tools-reference/kube-apiserver",
+        "concepts/cluster-administration/flow-control",
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale",
+        "tasks/configmap-secret/managing-secret-using-kubectl",
+        "reference/using-api/api-concepts",
+        "reference/labels-annotations-taints/audit-annotations",
+        "concepts/windows/intro"
+      ],
+      "relevant_doc_ids": [
+        "concepts/configuration/secret"
+      ],
+      "latency_ms": 1.09
+    },
+    {
+      "id": "k8s-e12",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.5,
+        "hit@1": 0.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/change-pv-access-mode-readwriteoncepod",
+        "tutorials/configuration/configure-persistent-volume-storage",
+        "concepts/storage/persistent-volumes",
+        "reference/command-line-tools-reference/feature-gates/ReadWriteOncePod",
+        "concepts/storage/volumes",
+        "concepts/workloads/controllers/statefulset",
+        "concepts/storage/storage-classes",
+        "tasks/run-application/run-single-instance-stateful-application"
+      ],
+      "relevant_doc_ids": [
+        "concepts/storage/persistent-volumes"
+      ],
+      "latency_ms": 4.78
+    },
+    {
+      "id": "k8s-e13",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.6309297535714575,
+        "hit@1": 0.0,
+        "mrr@10": 0.5
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/pods/pod-lifecycle",
+        "reference/command-line-tools-reference/kubelet",
+        "concepts/workloads/controllers/statefulset",
+        "concepts/workloads/controllers/deployment",
+        "tasks/administer-cluster/topology-manager",
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "tasks/administer-cluster/kubelet-config-file",
+        "concepts/workloads/pods/user-namespaces",
+        "tasks/run-application/configure-pdb",
+        "reference/command-line-tools-reference/feature-gates/CRIContainerLogRotation"
+      ],
+      "relevant_doc_ids": [
+        "reference/command-line-tools-reference/kubelet"
+      ],
+      "latency_ms": 6.61
+    },
+    {
+      "id": "k8s-e14",
+      "type": "exact_string",
+      "scores": {
+        "recall@5": 0.0,
+        "ndcg@5": 0.0,
+        "hit@1": 0.0,
+        "mrr@10": 0.14285714285714285
+      },
+      "retrieved_doc_ids": [
+        "reference/kubectl/quick-reference",
+        "concepts/architecture/control-plane-node-communication",
+        "concepts/services-networking/service",
+        "concepts/security/api-server-bypass-risks",
+        "reference/networking/virtual-ips",
+        "concepts/services-networking/gateway",
+        "reference/networking/ports-and-protocols",
+        "tasks/administer-cluster/nodelocaldns",
+        "reference/node/kubelet-config-directory-merging",
+        "reference/command-line-tools-reference/feature-gates/StreamingProxyRedirects"
+      ],
+      "relevant_doc_ids": [
+        "reference/networking/ports-and-protocols"
+      ],
+      "latency_ms": 3.49
+    },
+    {
+      "id": "k8s-m01",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/administer-cluster/manage-resources/memory-default-namespace",
+        "tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace",
+        "tasks/administer-cluster/manage-resources/cpu-default-namespace",
+        "tasks/configure-pod-container/quality-service-pod",
+        "tasks/administer-cluster/manage-resources/memory-constraint-namespace",
+        "concepts/workloads/pods/pod-qos",
+        "tasks/configure-pod-container/assign-memory-resource",
+        "concepts/policy/limit-range",
+        "concepts/workloads/controllers/job",
+        "concepts/policy/resource-quotas"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/manage-resources/memory-default-namespace",
+        "tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace"
+      ],
+      "latency_ms": 6.44
+    },
+    {
+      "id": "k8s-m02",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/configuration/configmap",
+        "tasks/configure-pod-container/configure-pod-configmap",
+        "tutorials/configuration/updating-configuration-via-a-configmap",
+        "tasks/inject-data-application/define-environment-variable-container",
+        "reference/glossary/configmap",
+        "tasks/administer-cluster/kubeadm/kubeadm-reconfigure"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/configure-pod-configmap",
+        "concepts/configuration/configmap"
+      ],
+      "latency_ms": 6.38
+    },
+    {
+      "id": "k8s-m03",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/scheduling-eviction/pod-priority-preemption",
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "reference/instrumentation/understand-psi-metrics",
+        "concepts/workloads/controllers/daemonset",
+        "concepts/workloads/pods/pod-qos",
+        "concepts/scheduling-eviction/taint-and-toleration",
+        "concepts/configuration/manage-resources-containers",
+        "concepts/cluster-administration/swap-memory-management"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "concepts/scheduling-eviction/pod-priority-preemption"
+      ],
+      "latency_ms": 5.89
+    },
+    {
+      "id": "k8s-m04",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.9197207891481876,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/inject-data-application/distribute-credentials-secure",
+        "concepts/storage/volumes",
+        "tasks/configmap-secret/managing-secret-using-kubectl",
+        "tasks/configure-pod-container/configure-projected-volume-storage",
+        "concepts/configuration/secret",
+        "tasks/configure-pod-container/configure-pod-configmap",
+        "tasks/configure-pod-container/pull-image-private-registry",
+        "tasks/administer-cluster/decrypt-data",
+        "concepts/configuration/configmap",
+        "tasks/configure-pod-container/security-context"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configmap-secret/managing-secret-using-kubectl",
+        "tasks/inject-data-application/distribute-credentials-secure"
+      ],
+      "latency_ms": 4.57
+    },
+    {
+      "id": "k8s-m05",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 0.5437713091520254,
+        "hit@1": 0.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "retrieved_doc_ids": [
+        "tasks/configure-pod-container/configure-liveness-readiness-startup-probes",
+        "tasks/access-application-cluster/connecting-frontend-backend",
+        "concepts/services-networking/ingress",
+        "reference/labels-annotations-taints",
+        "concepts/services-networking/service",
+        "reference/networking/service-protocols",
+        "concepts/services-networking/dual-stack",
+        "tasks/access-application-cluster/create-external-load-balancer",
+        "concepts/services-networking",
+        "reference/glossary/ingress"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/ingress",
+        "concepts/services-networking/service"
+      ],
+      "latency_ms": 3.97
+    },
+    {
+      "id": "k8s-m06",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "tasks/run-application/configure-pdb",
+        "tasks/administer-cluster/safely-drain-node",
+        "concepts/workloads/pods/disruptions",
+        "tasks/run-application/scale-stateful-set",
+        "tutorials/stateful-application/zookeeper",
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade",
+        "tasks/administer-cluster/kubeadm/upgrading-linux-nodes",
+        "tasks/administer-cluster/kubeadm/upgrading-windows-nodes",
+        "reference/glossary/drain",
+        "tasks/run-application/scale-deployment"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/safely-drain-node",
+        "tasks/run-application/configure-pdb"
+      ],
+      "latency_ms": 4.5
+    },
+    {
+      "id": "k8s-m07",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 0.5,
+        "ndcg@5": 0.2640681225725909,
+        "hit@1": 0.0,
+        "mrr@10": 0.25
+      },
+      "retrieved_doc_ids": [
+        "concepts/workloads/autoscaling",
+        "tasks/run-application/horizontal-pod-autoscale-walkthrough",
+        "concepts/workloads/controllers/deployment",
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale",
+        "tasks/administer-cluster/node-overprovisioning",
+        "concepts/cluster-administration/node-autoscaling",
+        "concepts/workloads/autoscaling/vertical-pod-autoscale",
+        "concepts/workloads/controllers/statefulset",
+        "tasks/administer-cluster/dns-horizontal-autoscaling"
+      ],
+      "relevant_doc_ids": [
+        "tasks/debug/debug-cluster/resource-metrics-pipeline",
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale"
+      ],
+      "latency_ms": 2.45
+    },
+    {
+      "id": "k8s-m08",
+      "type": "multi_hop",
+      "scores": {
+        "recall@5": 1.0,
+        "ndcg@5": 1.0,
+        "hit@1": 1.0,
+        "mrr@10": 1.0
+      },
+      "retrieved_doc_ids": [
+        "concepts/scheduling-eviction/taint-and-toleration",
+        "concepts/scheduling-eviction/assign-pod-node",
+        "concepts/architecture",
+        "concepts/scheduling-eviction/pod-scheduling-readiness",
+        "concepts/containers/runtime-class",
+        "concepts/scheduling-eviction/pod-priority-preemption",
+        "tutorials/configuration/pod-sidecar-containers",
+        "concepts/windows/user-guide",
+        "tasks/manage-daemon/pods-some-nodes",
+        "concepts/workloads/controllers"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/taint-and-toleration",
+        "concepts/scheduling-eviction/assign-pod-node"
+      ],
+      "latency_ms": 8.33
+    }
+  ]
+}

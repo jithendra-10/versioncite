@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     # A sentence-transformers model id, or "hash" / "hash:<dim>" for the offline test embedder.
     embedder: str = "BAAI/bge-m3"
 
+    # Retrieval pipeline: "dense", "bm25" or "hybrid" (dense + BM25 fused with RRF).
+    retriever: str = "hybrid"
+    # A sentence-transformers cross-encoder id to rerank with; empty means no reranking.
+    reranker: str = ""
+    rerank_candidates: int = 30
+
     raw_dir: Path = Path("data/raw")
     reports_dir: Path = Path("evals/reports")
 
