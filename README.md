@@ -1,6 +1,6 @@
 # 01 — Production RAG: Versioned Docs Assistant
 
-> Status: **M1 in progress**: ingestion, chunking, dense retrieval and the eval harness are built and tested on sample docs. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M1 done**: Kubernetes 1.36 docs indexed (1,173 pages, 7,155 chunks), 50-question golden set, dense baseline measured. Next: M2 (hybrid + reranker). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -52,10 +52,12 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 
 | Config | Recall@5 | nDCG@5 | Faithfulness | Abstain accuracy | p95 latency | $/query |
 |---|---|---|---|---|---|---|
-| Dense only (baseline) | TBD | TBD | TBD | TBD | TBD | TBD |
+| Dense only (baseline) | 0.782 | 0.710 | TBD | TBD | 269 ms (retrieval) | TBD |
 | + BM25 hybrid (RRF) | TBD | TBD | TBD | TBD | TBD | TBD |
 | + Reranker | TBD | TBD | TBD | TBD | TBD | TBD |
 | + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD |
+
+Retrieval metrics are document-level on the 42 answerable questions of golden set v1 (50 items). Faithfulness, abstain accuracy and cost need answer generation, which starts in M4.
 
 **Failure attribution:** tag each failed question by where it broke (retrieval, context assembly or generation) instead of reporting one accuracy number.
 
@@ -70,7 +72,7 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 
 ## Milestones
 
-1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval.
+1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
 2. **M2:** add hybrid search, RRF and the reranker; ablation table v1.
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions.
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration.
@@ -102,7 +104,27 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 
 ## Results
 
-_TBD. Fill this in from `evals/reports/`._
+### Dense baseline (M1)
+
+Report: [`evals/reports/20261204T113253Z-dense-baseline.md`](evals/reports/20261204T113253Z-dense-baseline.md). BGE-M3 (1024-dim, max 1024 tokens), exact cosine search, CPU only, Kubernetes 1.36 docs without the generated API/config/kubectl/kubeadm reference pages.
+
+| Slice | n | Recall@5 | nDCG@5 | Hit@1 | MRR@10 |
+|---|---|---|---|---|---|
+| **Overall** | 42 | 0.782 | 0.710 | 0.619 | 0.740 |
+| Exact string | 14 | 0.893 | 0.876 | 0.857 | 0.875 |
+| Multi-hop | 8 | 0.750 | 0.706 | 0.750 | 0.838 |
+| Single-hop | 20 | 0.717 | 0.595 | 0.400 | 0.607 |
+
+Retrieval latency (query embedding + search): p50 215 ms, p95 269 ms.
+
+**What the misses say** (5 of 42 have no relevant page in the top 5):
+- **Paraphrased questions are the weak spot**, not exact lookups. Single-hop Hit@1 is only 0.40: questions written the way a user talks ("a helper container that keeps running", "stop my container running as root") land near related pages instead of the one that answers them.
+- **Two misses are ranking, not recall:** StatefulSet (rank 6) and sidecar containers (rank 7) are retrieved but ranked low. A reranker should fix this kind.
+- **Two are vocabulary gaps:** "node low on memory" never reaches *node-pressure eviction*, and "stop running as root" never reaches *security context* in the top 10. Hybrid search alone may not fix these; Contextual Retrieval is the candidate.
+- **One exact-fact miss:** "which port does the kubelet API listen on" retrieves kubelet pages that mention the port in passing, not the ports table. BM25 should help here.
+- **Glossary pages crowd the results** (`reference/glossary/*`): short, on-topic, rarely the answer. Worth testing a down-weight or exclusion in M2.
+
+Labels were not changed after seeing results. Questions where a second page could fairly count (e.g. Pod Security Standards for the root question) are queued for review in golden set v2.
 
 ## What I'd change
 
