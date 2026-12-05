@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     rerank_max_length: int = 512
     rerank_quantize: str = ""
 
+    # Pick the release from the question ("in 1.34"); otherwise search default_version
+    # (empty = newest indexed). Off = search every indexed release at once.
+    version_aware: bool = True
+    default_version: str = ""
+
     raw_dir: Path = Path("data/raw")
     reports_dir: Path = Path("evals/reports")
 

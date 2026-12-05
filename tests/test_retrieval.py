@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from rag.embed import HashEmbedder
-from rag.evals.runner import load_golden
+from rag.evals.runner import load_golden, render_markdown, run_retrieval_eval
 from rag.evals.sweep import render_sweep, run_rerank_sweep, write_sweep
 from rag.indexer import index_chunks
 from rag.ingest.k8s_docs import build_chunks
@@ -19,10 +19,12 @@ from rag.retrieval import (
     DenseRetriever,
     HybridRetriever,
     RerankingRetriever,
+    VersionAwareRetriever,
     rerank_hits,
     rrf_fuse,
 )
 from rag.store.local import LocalStore
+from rag.versions import detect_versions, sort_versions
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PROBES = "tasks/configure-pod-container/configure-liveness-readiness-startup-probes"
@@ -198,3 +200,64 @@ def test_rerank_sweep_rows_and_report(store: LocalStore, tmp_path: Path):
     assert "| no reranker | - | - |" in md and "| int8 | 128 | 4 |" in md
     json_path, md_path = write_sweep(report, tmp_path)
     assert json_path.exists() and md_path.read_bytes().count(b"\r\n") == 0
+
+
+@pytest.fixture
+def two_versions(tmp_path: Path) -> LocalStore:
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    s = LocalStore(tmp_path / "multi")
+    for v in ("1.35", VERSION):
+        index_chunks(build_chunks(docs, v, max_chars=400), HashEmbedder(), s, v)
+    return s
+
+
+def test_detect_versions_only_counts_indexed_releases():
+    known = ["1.33", "1.34", "1.35", "1.36"]
+    assert detect_versions("In Kubernetes 1.34, is it beta?", known) == ["1.34"]
+    assert detect_versions("kubelet v1.35.2 flags", known) == ["1.35"]
+    assert detect_versions("from 1.33 to v1.36", known) == ["1.33", "1.36"]
+    assert detect_versions("wait 1.5 seconds on 10.1.34.2", known) == []
+    assert detect_versions("Kubernetes 1.30", known) == []
+    assert sort_versions(["1.10", "1.9", "1.36", "1.9"]) == ["1.9", "1.10", "1.36"]
+
+
+def test_version_aware_retriever_picks_the_release(two_versions: LocalStore):
+    bm25 = BM25Retriever(two_versions)
+    aware = VersionAwareRetriever(bm25, two_versions.versions())
+    assert aware.default == VERSION and aware.name.startswith("version-aware[default 1.36]")
+
+    # Unfiltered search mixes releases: every section exists twice.
+    mixed = bm25.retrieve("startup probe failureThreshold", k=6)
+    assert {h.chunk.version for h in mixed} == {"1.35", VERSION}
+
+    assert {h.chunk.version for h in aware.retrieve("startup probe", k=6)} == {VERSION}
+    named = aware.retrieve("startup probe in Kubernetes 1.35", k=6)
+    assert {h.chunk.version for h in named} == {"1.35"}
+    assert aware.resolve("probe", version="1.35") == ["1.35"]  # explicit filter wins
+    both = aware.retrieve("startup probe 1.35 vs 1.36", k=6)
+    assert {h.chunk.version for h in both} == {"1.35", VERSION}
+
+    with pytest.raises(ValueError):
+        VersionAwareRetriever(bm25, two_versions.versions(), default="1.20")
+    with pytest.raises(ValueError):
+        VersionAwareRetriever(bm25, [])
+
+
+def test_wrong_version_hits_never_count_as_relevant(two_versions: LocalStore):
+    items = [i for i in load_golden(FIXTURES / "golden.jsonl") if i.type != "unanswerable"]
+    naive = run_retrieval_eval(items, BM25Retriever(two_versions), "n", "g", version_mode="query")
+    aware = run_retrieval_eval(
+        items,
+        VersionAwareRetriever(BM25Retriever(two_versions), two_versions.versions()),
+        "a",
+        "g",
+        version_mode="query",
+    )
+    oracle = run_retrieval_eval(items, BM25Retriever(two_versions), "o", "g")
+    assert naive.version_mode == "query" and oracle.version_mode == "oracle"
+    assert naive.overall["wrongver@5"] > 0
+    assert aware.overall["wrongver@5"] == oracle.overall["wrongver@5"] == 0
+    assert aware.overall["recall@5"] == oracle.overall["recall@5"]
+    assert any(k.startswith("1.35:") for r in naive.items for k in r.retrieved_doc_ids)
+    assert "Version mode: `query`" in render_markdown(naive)

@@ -21,6 +21,7 @@ from rag.retrieval import (
     HybridRetriever,
     RerankingRetriever,
     Retriever,
+    VersionAwareRetriever,
 )
 from rag.store import VectorStore, make_store
 
@@ -35,6 +36,13 @@ RerankOpt = Annotated[
     str | None,
     typer.Option(help="Cross-encoder id to rerank with, or 'none' (default: RAG_RERANKER)"),
 ]
+VersionAwareOpt = Annotated[
+    bool | None,
+    typer.Option(
+        "--version-aware/--no-version-aware",
+        help="Pick the release from the question (default: RAG_VERSION_AWARE)",
+    ),
+]
 CandidatesOpt = Annotated[int | None, typer.Option(help="First-stage hits passed to the reranker")]
 
 RETRIEVERS = ("dense", "bm25", "hybrid")
@@ -45,6 +53,7 @@ def build_retriever(
     kind: str | None = None,
     rerank: str | None = None,
     candidates: int | None = None,
+    version_aware: bool | None = None,
 ) -> tuple[Retriever, str]:
     """The retrieval pipeline for one ablation config, plus a short config name."""
     settings = get_settings()
@@ -70,6 +79,12 @@ def build_retriever(
         )
         retriever = RerankingRetriever(retriever, reranker, candidates=n)
         name += "-rerank"
+    if settings.version_aware if version_aware is None else version_aware:
+        versions = store.versions()
+        if versions:
+            default = settings.default_version or None
+            retriever = VersionAwareRetriever(retriever, versions, default)
+            name += "-va"
     return retriever, name
 
 
@@ -117,7 +132,8 @@ def index(
         store.close()
     typer.echo(
         f"Indexed {version}: +{stats.added} added, ~{stats.updated} updated, "
-        f"-{stats.deleted} deleted, {stats.unchanged} unchanged "
+        f"-{stats.deleted} deleted, {stats.unchanged} unchanged, "
+        f"{stats.reused} vectors reused from other versions "
         f"({time.perf_counter() - started:.1f}s)"
     )
 
@@ -129,16 +145,20 @@ def query(
     k: Annotated[int, typer.Option("--k", "-k", help="Number of chunks to show")] = 5,
     retriever_kind: RetrieverOpt = None,
     rerank: RerankOpt = None,
+    version_aware: VersionAwareOpt = None,
 ) -> None:
     """Show the top-k retrieved chunks for a question."""
     settings = get_settings()
     store = make_store(settings.store, settings.database_url)
     try:
-        retriever, _ = build_retriever(store, retriever_kind, rerank)
+        retriever, _ = build_retriever(store, retriever_kind, rerank, None, version_aware)
         typer.echo(f"Retriever: {retriever.name}")
+        if isinstance(retriever, VersionAwareRetriever) and not version:
+            typer.echo(f"Searching release(s): {', '.join(retriever.resolve(text))}")
         for hit in retriever.retrieve(text, k=k, version=version):
             c = hit.chunk
-            typer.echo(f"\n[{hit.rank}] {hit.score:.3f}  {c.title} > {c.section or '(intro)'}")
+            label = f"{c.title} > {c.section or '(intro)'}"
+            typer.echo(f"\n[{hit.rank}] {hit.score:.3f}  v{c.version}  {label}")
             typer.echo(f"    {c.url}")
             typer.echo(
                 "    " + c.text[:240].replace("\n", " ") + ("..." if len(c.text) > 240 else "")
@@ -158,14 +178,30 @@ def eval_cmd(
     retriever_kind: RetrieverOpt = None,
     rerank: RerankOpt = None,
     candidates: CandidatesOpt = None,
+    version_aware: VersionAwareOpt = None,
+    version_mode: Annotated[
+        str,
+        typer.Option(help="oracle: pass each question's release as a filter; query: don't"),
+    ] = "oracle",
 ) -> None:
     """Score retrieval on the golden set and write a report to evals/reports/."""
+    if version_mode not in ("oracle", "query"):
+        raise typer.BadParameter("version-mode is oracle or query")
     settings = get_settings()
     items = load_golden(golden)
     store = make_store(settings.store, settings.database_url)
     try:
-        retriever, default_name = build_retriever(store, retriever_kind, rerank, candidates)
-        report = run_retrieval_eval(items, retriever, config or default_name, golden.as_posix())
+        retriever, default_name = build_retriever(
+            store, retriever_kind, rerank, candidates, version_aware
+        )
+        name = config or f"{default_name}-{version_mode}"
+        report = run_retrieval_eval(
+            items,
+            retriever,
+            name,
+            golden.as_posix(),
+            version_mode="oracle" if version_mode == "oracle" else "query",
+        )
     finally:
         store.close()
     json_path, md_path = write_report(report, settings.reports_dir)

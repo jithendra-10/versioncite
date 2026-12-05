@@ -18,8 +18,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from rag.evals.metrics import dedupe, percentile
-from rag.evals.runner import METRICS, _mean, _score
+from rag.evals.metrics import percentile
+from rag.evals.runner import METRICS, _mean, _score, doc_keys
 from rag.models import GoldenItem, SearchHit
 from rag.retrieval import Reranker, Retriever, rerank_hits
 
@@ -92,7 +92,7 @@ def run_rerank_sweep(
             "-",
             0,
             0,
-            [dedupe(h.chunk.doc_id for h in hs[:fetch_k]) for hs in hits],
+            [doc_keys(hs[:fetch_k], i.version) for hs, i in zip(hits, scored, strict=True)],
             scored,
             first_ms,
         )
@@ -114,7 +114,7 @@ def run_rerank_sweep(
                     elapsed += (time.perf_counter() - start) * 1000
                     prev = n
                     ranked = rerank_hits(hs, scores[:n], fetch_k)
-                    rankings[n].append(dedupe(h.chunk.doc_id for h in ranked))
+                    rankings[n].append(doc_keys(ranked, item.version))
                     latencies[n].append(base_ms + elapsed)
             for n in sizes:
                 rows.append(_row(quantize, max_length, n, rankings[n], scored, latencies[n]))
