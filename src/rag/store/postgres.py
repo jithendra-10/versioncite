@@ -121,7 +121,11 @@ class PostgresStore:
             "WHERE content_hash = ANY(%s)",
             (list(content_hashes),),
         ).fetchall()
-        return {h: np.asarray(v, dtype=np.float32) for h, v in rows}
+        # pgvector hands back a Vector object (not an array) in recent versions.
+        return {
+            h: np.asarray(v.to_numpy() if hasattr(v, "to_numpy") else v, dtype=np.float32)
+            for h, v in rows
+        }
 
     def versions(self) -> list[str]:
         if not self._has_chunks_table():
