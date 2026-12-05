@@ -32,6 +32,7 @@ class LLMResponse(BaseModel):
     text: str
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cached_tokens: int = 0  # prompt tokens the server reused from its prefix cache
     latency_ms: float = 0.0
 
 
@@ -94,8 +95,22 @@ class OpenAICompatibleLLM:
             text=_THINK_RE.sub("", text).strip(),
             prompt_tokens=int(usage.get("prompt_tokens") or 0),
             completion_tokens=int(usage.get("completion_tokens") or 0),
+            cached_tokens=_cached_tokens(payload),
             latency_ms=round(latency, 1),
         )
+
+
+def _cached_tokens(payload: dict) -> int:
+    """OpenAI-style ``usage.prompt_tokens_details.cached_tokens``, else llama.cpp's
+    ``timings.cache_n``; 0 when the server reports neither."""
+    details = (payload.get("usage") or {}).get("prompt_tokens_details") or {}
+    value = details.get("cached_tokens")
+    if value is None:
+        value = (payload.get("timings") or {}).get("cache_n")
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 class ScriptedLLM:

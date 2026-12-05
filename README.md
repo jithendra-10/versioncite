@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M4 in progress**: a local 4B model (Qwen3-4B-Instruct, llama.cpp, CPU only) answers the 66-question golden set with numbered citations and abstention: abstain accuracy 0.985, key-fact accuracy 0.933, 0 invalid citations, ~38 s per question. Contextual Retrieval and full judge calibration are still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M4 in progress**: a local 4B model (Qwen3-4B-Instruct, llama.cpp, CPU only) answers the 66-question golden set with numbered citations and abstention: abstain accuracy 0.985, key-fact accuracy 0.933, 0 invalid citations, ~38 s per question. Contextual Retrieval was costed on a sample (85.7 CPU hours per release, so not run yet), and full judge calibration is still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -57,7 +57,7 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 | + BM25 hybrid (RRF) | 0.881 | 0.781 | TBD | TBD | 240 ms (retrieval) | TBD |
 | + Reranker (`bge-reranker-v2-m3`, top 30) | 0.929 | 0.850 | TBD | TBD | 42.5 s (retrieval, CPU) | TBD |
 | + Reranker, top 10 (default) | 0.929 | 0.843 | TBD | TBD | 15.9 s (retrieval, CPU) | TBD |
-| + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD |
+| + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD (indexing: 85.7 h per release on CPU, see M4) |
 
 Retrieval metrics are document-level. The rows above are on the 42 answerable questions of golden set v1 (50 items), single-release index; the M3 results below use golden set v2 (58 answerable) on the four-release index. Faithfulness, abstain accuracy and cost need answer generation: see the M4 results below (golden set v2, four-release index, so not a row of this table). All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
 
@@ -77,7 +77,7 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
 2. **M2:** add hybrid search, RRF and the reranker; ablation table v1. _Done._
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions. _Done._
-4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval done, first full run measured; full judge calibration and Contextual Retrieval to go._
+4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval done, first full run measured; Contextual Retrieval cost measured (85.7 h per release on this CPU, so not run yet); full judge calibration to go._
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
 6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
 
@@ -111,6 +111,7 @@ llama-server -m models\Qwen3-4B-Instruct-2507-Q4_K_M.gguf -c 8192 -t 6 --port 80
 uv run rag llm-check                                   # one tiny prompt, reports speed
 uv run rag ask "is in-place pod resize GA in 1.35?"    # cited answer or an abstention
 uv run rag eval-answers --limit 5                      # answer eval on the first 5 golden items
+uv run rag context-cost -v 1.36 --section concepts     # time Contextual Retrieval on a sample of pages
 ```
 
 With Ollama instead: `ollama pull qwen3:4b`, then `RAG_LLM_BASE_URL=http://localhost:11434/v1` and `RAG_LLM_MODEL=qwen3:4b`. The `llama-cpp-python` CPU wheels were tried first and crash on AVX2-only CPUs such as the Ryzen 5600H (illegal instruction); the official `llama-server` build picks the CPU code path at runtime.
@@ -154,6 +155,24 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
   - the judge prompt passed a missing reference answer as the word "none", and the 4B judge read it as "the right answer is none", failing 2 correct answers. Items without a reference now get a faithfulness-only prompt;
   - `key_match` refused a key after a dot, so `.spec.ttlSecondsAfterFinished` missed the key `ttlSecondsAfterFinished`. The dot rule now applies only to numeric keys, where it belongs ("6" is not in "1.6").
 - **Judge calibration (partial, 16 answers).** I hand-labelled all 16 version-conflict answers. On **correctness** the judge agrees with me 16/16. On **faithfulness** it agrees on 13/16: it passed `v05` (says alpha), `v07` (self-contradiction) and `v06` (adds "fully integrated and secure", which no source says). My faithfulness on that slice is 12/16 = 0.75 against the judge's 0.938. **So the judge's `faithful` numbers are too generous; read them as an upper bound** until a stronger judge and the ~50-answer calibration set exist.
+
+### Contextual Retrieval: what it would cost here (M4)
+
+Contextual Retrieval has an LLM write a one- or two-sentence note placing each chunk in its page, and indexes the note with the chunk. That is one LLM call per chunk with the page in the prompt. Before contextualizing a whole index, `rag context-cost` times those calls on a sample (`src/rag/contextual.py`, report `evals/reports/20261205T131348Z-context-cost-1.36.md`).
+
+**Setup.** Release 1.36 (7,165 chunks, 1,173 pages), same local Qwen3-4B on CPU. The page goes first in the prompt so `llama-server`'s prefix cache processes it once per page. A page over 16,000 characters is cut to a window around the chunk, which differs per chunk and so cannot be cached. 16 pages are drawn in proportion to their chunk count, with up to 6 consecutive chunks from each (86 chunks, 67 minutes of calls). A first try that drew pages uniformly picked mostly short ones (2.6 chunks per page against 6.1 in the release) and was thrown away.
+
+| Seconds per chunk (weighted mean) | p50 | p95 | Prompt tokens per chunk | of which cached | Output tokens | Projected for one release |
+|---|---|---|---|---|---|---|
+| 43.1 | 21.9 | 120.4 | 3,058 | 1,405 | 59 | **85.7 hours** |
+
+The projection is the weighted mean times 7,165 chunks, arithmetic on a sample rather than a run. The four indexed releases have 27,099 chunks, so all of them would take roughly four times that.
+
+- **Where the time goes.** Pages that fit the budget cost 17–90 s for the first chunk and 7–30 s for each later one, since the page is cached. Long pages (the kube-scheduler and admission-controller references, the metrics list, the Job page) cost 90–120 s for *every* chunk, because the window moves and nothing is cached. Long pages are about a third of the sampled chunks and most of the time.
+- **The notes look useful.** For example, a kube-scheduler options chunk becomes "configuration options for the kube-scheduler ... network binding, TLS certificate management, client authentication". That is the kind of context a bare flag list lacks. Quality is still unmeasured: that needs the whole index contextualized.
+- **Decision.** Not running Contextual Retrieval over the full index on this CPU. Two ways to make it affordable, still to measure:
+  - **Cacheable notes for long pages:** write one page summary per long page and give the model that summary instead of a moving window, so every prompt stays small and cacheable.
+  - **A hosted API:** one release is about 7,165 × 3,058 ≈ 21.9M prompt tokens (about half of them cache hits) and 0.42M output tokens. Those token counts are measured; the price depends on the provider.
 
 ### Multiple releases (M3)
 

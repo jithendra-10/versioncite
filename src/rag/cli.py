@@ -1,5 +1,5 @@
 """Command line: fetch-docs | index | query | ask | eval | eval-answers | rescore-answers |
-sweep-rerank | stats."""
+sweep-rerank | context-cost | stats."""
 
 from __future__ import annotations
 
@@ -392,6 +392,43 @@ def rescore_answers(
     rescored.config = f"{report.config}-rescored"
     json_path, md_path = write_answer_report(rescored, settings.reports_dir)
     typer.echo(render_answer_report(rescored))
+    typer.echo(f"Wrote {md_path} and {json_path}")
+
+
+@app.command("context-cost")
+def context_cost(
+    version: VersionOpt,
+    section: Annotated[
+        list[str] | None, typer.Option(help="Docs folder to include (repeatable)")
+    ] = None,
+    exclude: Annotated[list[str] | None, typer.Option(help="Path prefix to skip")] = None,
+    docs: Annotated[int, typer.Option(help="Documents to sample")] = 16,
+    per_doc: Annotated[int, typer.Option(help="Contiguous chunks per sampled document")] = 6,
+    max_doc_chars: Annotated[int, typer.Option(help="Document budget per prompt")] = 16_000,
+    seed: Annotated[int, typer.Option(help="Sampling seed")] = 0,
+) -> None:
+    """Time Contextual Retrieval (one LLM call per chunk) on a sample of documents."""
+    from rag.contextual import measure_context_cost, render_context_report, write_context_report
+    from rag.ingest.k8s_docs import chunk_document, iter_documents
+
+    settings = get_settings()
+    root = settings.docs_root(version)
+    if not root.exists():
+        raise typer.BadParameter(f"{root} not found. Run: rag fetch-docs --version {version}")
+    documents = list(iter_documents(root, version, section, exclude))
+    report = measure_context_cost(
+        make_llm(settings),
+        documents,
+        lambda d: chunk_document(d, settings.chunk_max_chars),
+        version,
+        n_docs=docs,
+        per_doc=per_doc,
+        max_doc_chars=max_doc_chars,
+        seed=seed,
+        on_progress=typer.echo,
+    )
+    json_path, md_path = write_context_report(report, settings.reports_dir)
+    typer.echo(render_context_report(report))
     typer.echo(f"Wrote {md_path} and {json_path}")
 
 
