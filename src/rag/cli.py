@@ -1,4 +1,5 @@
-"""Command line: fetch-docs | index | query | ask | eval | eval-answers | sweep-rerank | stats."""
+"""Command line: fetch-docs | index | query | ask | eval | eval-answers | rescore-answers |
+sweep-rerank | stats."""
 
 from __future__ import annotations
 
@@ -11,7 +12,13 @@ import typer
 from rag.answer import Answerer
 from rag.config import Settings, get_settings
 from rag.embed import get_embedder
-from rag.evals.answers import render_answer_report, run_answer_eval, write_answer_report
+from rag.evals.answers import (
+    AnswerReport,
+    render_answer_report,
+    rescore_answer_report,
+    run_answer_eval,
+    write_answer_report,
+)
 from rag.evals.runner import load_golden, render_markdown, run_retrieval_eval, write_report
 from rag.evals.sweep import render_sweep, run_rerank_sweep, write_sweep
 from rag.indexer import index_chunks
@@ -368,6 +375,23 @@ def eval_answers(
         store.close()
     json_path, md_path = write_answer_report(report, settings.reports_dir)
     typer.echo(render_answer_report(report))
+    typer.echo(f"Wrote {md_path} and {json_path}")
+
+
+@app.command("rescore-answers")
+def rescore_answers(
+    report_json: Annotated[Path, typer.Argument(help="A saved answer report (.json)")],
+    golden: Annotated[Path, typer.Option(help="Golden set (JSONL)")] = Path(
+        "evals/golden/k8s.jsonl"
+    ),
+) -> None:
+    """Re-run the deterministic checks on saved answers (no model calls)."""
+    settings = get_settings()
+    report = AnswerReport.model_validate_json(report_json.read_text(encoding="utf-8"))
+    rescored = rescore_answer_report(report, load_golden(golden))
+    rescored.config = f"{report.config}-rescored"
+    json_path, md_path = write_answer_report(rescored, settings.reports_dir)
+    typer.echo(render_answer_report(rescored))
     typer.echo(f"Wrote {md_path} and {json_path}")
 
 
