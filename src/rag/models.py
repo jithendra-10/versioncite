@@ -57,6 +57,10 @@ class GoldenItem(BaseModel):
     version: str
     relevant_doc_ids: list[str] = Field(default_factory=list)
     reference_answer: str | None = None
+    # Deterministic answer check for crisp facts: every group must match, and a group
+    # matches if any of its alternatives appears (case-insensitive, whole token).
+    # e.g. [["30 seconds", "30s"]] or [["Allow"], ["Forbid"], ["Replace"]].
+    answer_keys: list[list[str]] | None = None
     notes: str | None = None
 
     @model_validator(mode="after")
