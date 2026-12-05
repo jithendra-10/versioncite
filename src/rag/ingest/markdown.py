@@ -72,7 +72,47 @@ def _skew(args: str, version: str | None) -> str:
     return ""
 
 
-def _render_shortcode(match: re.Match[str], version: str | None = None) -> str:
+# Feature gate name -> its "stages" list from the gate's own page front matter, e.g.
+# [{"stage": "alpha", "defaultValue": False, "fromVersion": "1.28", "toVersion": "1.28"}, ...]
+FeatureGates = dict[str, list[dict]]
+
+
+def _v(value: object) -> str:
+    return str(value).strip().strip('"').lstrip("v")
+
+
+def feature_gate_summary(stages: list[dict]) -> str:
+    """One line a reader (and BM25) can use: every stage with its releases and default."""
+    parts = []
+    for s in stages:
+        start, end = _v(s.get("fromVersion", "")), _v(s.get("toVersion", ""))
+        span = f"v{start}" if start == end or not end else f"v{start} to v{end}"
+        if start and not end:
+            span = f"since v{start}"
+        default = "enabled" if s.get("defaultValue") else "disabled"
+        locked = ", locked" if s.get("locked") else ""
+        parts.append(f"{s.get('stage', '?')} ({span}, {default} by default{locked})")
+    return "Stages: " + "; ".join(parts) + "." if parts else ""
+
+
+def _gate_state(name: str, feature_gates: FeatureGates | None) -> str:
+    """What Hugo shows for {{< feature-state feature_gate_name="X" >}}: the gate's latest stage."""
+    stages = (feature_gates or {}).get(name)
+    if not stages:
+        return f"(Feature gate: {name})" if name else ""
+    last = stages[-1]
+    default = "enabled" if last.get("defaultValue") else "disabled"
+    start = _v(last.get("fromVersion", ""))
+    since = f"Kubernetes v{start} " if start else ""
+    stage = last.get("stage", "")
+    return f"(Feature state: {since}[{stage}], feature gate {name}, {default} by default)"
+
+
+def _render_shortcode(
+    match: re.Match[str],
+    version: str | None = None,
+    feature_gates: FeatureGates | None = None,
+) -> str:
     closing, name, args = match.group(2), match.group(3).lower(), match.group(4)
     if closing:
         return ""
@@ -80,6 +120,9 @@ def _render_shortcode(match: re.Match[str], version: str | None = None) -> str:
     if name == "glossary_tooltip":
         return attrs.get("text") or attrs.get("term_id", "")
     if name == "feature-state":
+        gate = attrs.get("feature_gate_name", "").strip()
+        if gate and not attrs.get("state"):
+            return _gate_state(gate, feature_gates)
         version = attrs.get("for_k8s_version", "").strip()
         state = attrs.get("state", "").strip()
         parts = [
@@ -109,13 +152,17 @@ def _render_shortcode(match: re.Match[str], version: str | None = None) -> str:
     return ""
 
 
-def clean_hugo(body: str, version: str | None = None) -> str:
+def clean_hugo(
+    body: str, version: str | None = None, feature_gates: FeatureGates | None = None
+) -> str:
     """Strip HTML comments and render Hugo shortcodes to plain text.
 
     ``version`` (e.g. "1.36") fills in release-number shortcodes like ``skew``.
+    ``feature_gates`` resolves ``feature-state feature_gate_name=...`` to the gate's
+    current stage, the way Hugo does at build time; without it that fact is lost.
     """
     body = _COMMENT_RE.sub("", body)
-    body = _SHORTCODE_RE.sub(lambda m: _render_shortcode(m, version), body)
+    body = _SHORTCODE_RE.sub(lambda m: _render_shortcode(m, version, feature_gates), body)
     return _MANY_BLANKS_RE.sub("\n\n", body).strip()
 
 
