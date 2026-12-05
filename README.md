@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M2 done**: hybrid search (BGE-M3 + BM25, fused with RRF) and a cross-encoder reranker, measured on Kubernetes 1.36 (1,173 pages, 7,155 chunks, 50-question golden set). Next: M3 (multiple versions). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M3 done**: four Kubernetes releases (1.33–1.36, 27,099 chunks) in one index, version-aware retrieval, and 16 version-conflict questions (golden set v2, 66 items). Next: M4 (Contextual Retrieval, answers with citations, abstention). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -59,7 +59,7 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 | + Reranker, top 10 (default) | 0.929 | 0.843 | TBD | TBD | 15.9 s (retrieval, CPU) | TBD |
 | + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD |
 
-Retrieval metrics are document-level on the 42 answerable questions of golden set v1 (50 items). Faithfulness, abstain accuracy and cost need answer generation, which starts in M4. All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
+Retrieval metrics are document-level. The rows above are on the 42 answerable questions of golden set v1 (50 items), single-release index; the M3 results below use golden set v2 (58 answerable) on the four-release index. Faithfulness, abstain accuracy and cost need answer generation, which starts in M4. All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
 
 **Failure attribution:** tag each failed question by where it broke (retrieval, context assembly or generation) instead of reporting one accuracy number.
 
@@ -76,7 +76,7 @@ Retrieval metrics are document-level on the 42 answerable questions of golden se
 
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
 2. **M2:** add hybrid search, RRF and the reranker; ablation table v1. _Done._
-3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions.
+3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions. _Done._
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration.
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
 6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
@@ -89,10 +89,14 @@ copy .env.example .env
 docker compose up -d           # Postgres + pgvector + pg_search
 uv run rag fetch-docs -v 1.36  # sparse clone of kubernetes/website release-1.36
 uv run rag index -v 1.36 --section concepts --section tasks
-uv run rag query "how do startup probes work" -v 1.36
+uv run rag fetch-docs -v 1.35; uv run rag index -v 1.35 --section concepts --section tasks
+#   ^ later releases reuse the vectors of every unchanged chunk: ~85% of a release
+uv run rag query "is in-place pod resize GA in 1.35?"   # picks the release from the question
 uv run rag eval --retriever dense                     # one ablation row per config
 uv run rag eval --retriever hybrid
 uv run rag eval --retriever hybrid --rerank BAAI/bge-reranker-v2-m3   # ~2.3 GB, slow on CPU
+uv run rag eval --version-mode query --no-version-aware   # what happens without version handling
+uv run rag sweep-rerank --model BAAI/bge-reranker-v2-m3   # reranker latency/quality grid
 ```
 
 No Docker? Set `RAG_STORE=local:data/index` for a file-based index with exact dense search and an in-memory BM25 index. Its tokenizer is not ParadeDB's, so BM25 scores can differ slightly between the two stores; the M1 and M2 numbers above come from the local store.
@@ -107,6 +111,38 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 ```
 
 ## Results
+
+### Multiple releases (M3)
+
+Reports: [`oracle`](evals/reports/20261205T021740Z-hybrid-va-oracle.md), [`no version handling`](evals/reports/20261205T021822Z-hybrid-query.md), [`version-aware`](evals/reports/20261205T021856Z-hybrid-va-query.md), [`version-aware + rerank`](evals/reports/20261205T023227Z-hybrid-rerank-va-query.md). Index: Kubernetes 1.33, 1.34, 1.35 and 1.36 (6,493 + 6,601 + 6,840 + 7,165 chunks). Golden set v2: the 42 v1 questions (about 1.36, no release named) plus 16 version-conflict questions that name their release. A page from another release than the question's never counts as relevant; `wrongver@5` is the share of the top 5 pages that come from the wrong release.
+
+| Version handling (hybrid, 58 questions) | Recall@5 | nDCG@5 | Hit@1 | wrongver@5 | p50 / p95 |
+|---|---|---|---|---|---|
+| None: search all releases at once | 0.624 | 0.524 | 0.466 | 0.640 | 274 ms / 318 ms |
+| **Version-aware: release from the question, else newest** | **0.859** | **0.775** | **0.707** | **0.000** | 198 ms / 943 ms* |
+| Oracle: each question's release passed as a filter | 0.859 | 0.775 | 0.707 | 0.000 | 214 ms / 1,041 ms* |
+| Version-aware + `bge-reranker-v2-m3`, top 10 | 0.894 | 0.814 | 0.759 | 0.000 | 12.7 s / 16.9 s |
+
+\* The slow tail is the first question per release, which builds that release's in-memory BM25 index (about 0.9 s, once per process). Warm (the other 54 questions), the version-aware p95 is 227 ms.
+
+| Version-conflict slice (16 questions) | Recall@5 | nDCG@5 | Hit@1 | wrongver@5 |
+|---|---|---|---|---|
+| None | 0.490 | 0.418 | 0.375 | 0.700 |
+| Version-aware | 0.802 | 0.761 | 0.750 | 0.000 |
+| Version-aware + rerank | 0.802 | 0.749 | 0.688 | 0.000 |
+
+What it shows:
+- **Without version handling, retrieval collapses.** Every section exists in up to four near-identical copies, so the top 5 fill up with the same page from other releases: 64% of the top-5 pages are from the wrong release, and Recall@5 drops from 0.859 to 0.624. On version-conflict questions 70% of the top 5 is the wrong release, which in an answer means a confidently wrong "it's beta" or "it's GA".
+- **Version-aware retrieval matches the oracle exactly,** and the 42 single-release questions score the same as on the single-release M2 index (Recall@5 0.881, nDCG@5 0.780 vs 0.781). Adding releases costs nothing once the release is resolved.
+- **Caveat: the detection is tested only on easy cases.** Every version-conflict question names its release as a number ("in 1.34"), and every other question is about the newest release, which is the default. Implied releases ("on GKE's regular channel", "the previous release", a version in a pasted `kubectl version`) are not in the set yet, so "matches the oracle" means "the parser handles explicit mentions", not "version detection is solved".
+- **The reranker helps general questions but not version-conflict ones** (Hit@1 0.750 to 0.688). It fixes two questions where hybrid put a sibling feature-gate page first (`UserNamespacesPodSecurityStandards` and `UserNamespacesStatelessPodsSupport` for user-namespace questions), and breaks three by preferring a broader or sibling page over the one that states the stage (pod-level resize for a container-resize question, the general resource-management page, the general logging page). Net one question on 16: within noise, worth watching as the slice grows.
+- **Partial recall is the remaining gap.** Each version-conflict question has two or three relevant pages (the feature page and its feature-gate page). No question misses entirely, but 7 of 16 retrieve only some of their relevant pages.
+
+**Ingestion fix found on the way.** Newer docs write feature states as `{{< feature-state feature_gate_name="X" >}}` and let Hugo fill in the stage from the gate's page at build time. M1/M2 ingestion dropped that fact on 86 pages in 1.36 (the stage version questions hinge on), and gate pages kept their description but not their stage history, which lives in front matter. Both are now rendered ("Kubernetes v1.33 [stable], enabled by default"; "Stages: alpha (v1.28...); beta (v1.29 to v1.32...); stable (since v1.33...)"). This re-embedded about 770 chunks of 1.36; the 42 v1 questions moved by at most 0.005 nDCG@5 on any slice.
+
+**Indexing cost.** Chunks are keyed by a hash of exactly the text the embedder sees, so a new release reuses the vector of every chunk that did not change. Indexing 1.33–1.35 embedded 3,203 new chunks and reused 16,721 (84%): 77 minutes on this CPU instead of an estimated 5.7 hours.
+
+The 16 version-conflict questions were checked against each release's own feature-gate stages, but still need a human review before golden set v2 is final (see `evals/golden/README.md`).
 
 ### Hybrid search and reranking (M2)
 
