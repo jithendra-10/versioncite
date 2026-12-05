@@ -6,14 +6,17 @@ import time
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel
 
 from rag.evals.metrics import dedupe, hit_at_k, ndcg_at_k, percentile, recall_at_k, reciprocal_rank
-from rag.models import GoldenItem
+from rag.models import GoldenItem, SearchHit
 from rag.retrieval import Retriever
 
-METRICS = ("recall@5", "ndcg@5", "hit@1", "mrr@10")
+METRICS = ("recall@5", "ndcg@5", "hit@1", "mrr@10", "wrongver@5")
+LOWER_IS_BETTER = {"wrongver@5"}
+VersionMode = Literal["oracle", "query"]
 
 
 class ItemResult(BaseModel):
@@ -32,6 +35,9 @@ class EvalReport(BaseModel):
     created_at: str
     n_items: int
     n_scored: int  # answerable items; unanswerable ones are judged at generation time (M4)
+    # "oracle": each question's release is passed as a filter (a version picker).
+    # "query": no filter; the retriever works the release out from the question itself.
+    version_mode: str = "oracle"
     overall: dict[str, float]
     by_type: dict[str, dict[str, float]]
     latency_ms: dict[str, float]
@@ -51,12 +57,24 @@ def load_golden(path: Path) -> list[GoldenItem]:
     return items
 
 
+def doc_keys(hits: list[SearchHit], version: str) -> list[str]:
+    """Distinct documents in rank order. A page from another release than the question's
+    is keyed "<version>:<doc_id>", so it can never count as relevant."""
+    return dedupe(
+        h.chunk.doc_id if h.chunk.version == version else f"{h.chunk.version}:{h.chunk.doc_id}"
+        for h in hits
+    )
+
+
 def _score(ranked: list[str], relevant: set[str]) -> dict[str, float]:
+    top = ranked[:5]
     return {
         "recall@5": recall_at_k(ranked, relevant, 5),
         "ndcg@5": ndcg_at_k(ranked, relevant, 5),
         "hit@1": hit_at_k(ranked, relevant, 1),
         "mrr@10": reciprocal_rank(ranked, relevant, 10),
+        # Share of the top 5 documents that come from the wrong release (doc ids have no ':').
+        "wrongver@5": sum(":" in key for key in top) / len(top) if top else 0.0,
     }
 
 
@@ -72,6 +90,7 @@ def run_retrieval_eval(
     config: str,
     golden_file: str,
     fetch_k: int = 20,
+    version_mode: VersionMode = "oracle",
 ) -> EvalReport:
     results: list[ItemResult] = []
     latencies: list[float] = []
@@ -79,10 +98,11 @@ def run_retrieval_eval(
         if item.type == "unanswerable":
             continue
         start = time.perf_counter()
-        hits = retriever.retrieve(item.question, k=fetch_k, version=item.version)
+        version = item.version if version_mode == "oracle" else None
+        hits = retriever.retrieve(item.question, k=fetch_k, version=version)
         latency = (time.perf_counter() - start) * 1000
         latencies.append(latency)
-        ranked = dedupe(h.chunk.doc_id for h in hits)
+        ranked = doc_keys(hits, item.version)
         results.append(
             ItemResult(
                 id=item.id,
@@ -104,6 +124,7 @@ def run_retrieval_eval(
         created_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         n_items=len(items),
         n_scored=len(results),
+        version_mode=version_mode,
         overall=_mean([r.scores for r in results]),
         by_type={t: _mean(rows) for t, rows in sorted(grouped.items())},
         latency_ms={
@@ -116,7 +137,8 @@ def run_retrieval_eval(
 
 def render_markdown(report: EvalReport) -> str:
     def row(label: str, scores: dict[str, float], n: int | str) -> str:
-        return f"| {label} | {n} | " + " | ".join(f"{scores[m]:.3f}" for m in METRICS) + " |"
+        cells = " | ".join(f"{scores[m]:.3f}" if m in scores else "-" for m in METRICS)
+        return f"| {label} | {n} | {cells} |"
 
     lat = report.latency_ms
     counts: dict[str, int] = defaultdict(int)
@@ -128,6 +150,7 @@ def render_markdown(report: EvalReport) -> str:
         f"- Retriever: `{report.retriever}`",
         f"- Golden set: `{report.golden_file}` ({report.n_items} items, {report.n_scored} scored)",
         f"- Run at: {report.created_at}",
+        f"- Version mode: `{report.version_mode}`",
         f"- Retrieval latency: p50 {lat['p50']} ms, p95 {lat['p95']} ms",
         "",
         "| Slice | n | " + " | ".join(METRICS) + " |",

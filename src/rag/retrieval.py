@@ -1,7 +1,7 @@
-"""Retrievers: dense, BM25, hybrid (reciprocal rank fusion) and a reranking wrapper.
+"""Retrievers: dense, BM25, hybrid (reciprocal rank fusion), reranking, version-aware.
 
 Each one is a single config in the ablation table, so they compose instead of
-branching: ``Reranking(Hybrid([Dense, BM25]))`` is the full M2 pipeline.
+branching: ``VersionAware(Reranking(Hybrid([Dense, BM25])))`` is the full pipeline.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from typing import Protocol
 from rag.embed import Embedder
 from rag.models import SearchHit
 from rag.store.base import VectorStore
+from rag.versions import detect_versions, sort_versions
 
 
 class Retriever(Protocol):
@@ -159,3 +160,39 @@ class RerankingRetriever:
         head = hits[: self.candidates]
         scores = self.reranker.score(query, [h.chunk.embed_text() for h in head])
         return rerank_hits(hits, scores, k)
+
+
+class VersionAwareRetriever:
+    """Decides which release to search before searching.
+
+    1. An explicit ``version`` argument (a version picker in a UI) wins.
+    2. Otherwise, releases the question names ("in 1.34", "v1.35.2") become the filter.
+       Naming several ("between 1.33 and 1.36") searches each and fuses them with RRF.
+    3. Otherwise the default release: the newest indexed one unless configured.
+
+    Without this, every section that exists in N releases competes with N near-identical
+    copies of itself, and the top hits mix versions.
+    """
+
+    def __init__(self, inner: Retriever, versions: Sequence[str], default: str | None = None):
+        self.inner = inner
+        self.versions = sort_versions(versions)
+        if not self.versions:
+            raise ValueError("No indexed versions")
+        if default and default not in self.versions:
+            raise ValueError(f"Default version {default} is not indexed: {self.versions}")
+        self.default = default or self.versions[-1]
+        self.name = f"version-aware[default {self.default}]({inner.name})"
+
+    def resolve(self, query: str, version: str | None = None) -> list[str]:
+        """The releases a query will be searched in."""
+        if version:
+            return [version]
+        return detect_versions(query, self.versions) or [self.default]
+
+    def retrieve(self, query: str, k: int = 10, version: str | None = None) -> list[SearchHit]:
+        targets = self.resolve(query, version)
+        if len(targets) == 1:
+            return self.inner.retrieve(query, k=k, version=targets[0])
+        rankings = [self.inner.retrieve(query, k=k, version=v) for v in targets]
+        return rrf_fuse(rankings, k=k)
