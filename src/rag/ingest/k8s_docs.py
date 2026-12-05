@@ -7,7 +7,14 @@ import subprocess
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from rag.ingest.markdown import clean_hugo, pack, split_front_matter, split_sections
+from rag.ingest.markdown import (
+    FeatureGates,
+    clean_hugo,
+    feature_gate_summary,
+    pack,
+    split_front_matter,
+    split_sections,
+)
 from rag.models import Chunk, Document
 
 REPO_URL = "https://github.com/kubernetes/website.git"
@@ -56,6 +63,25 @@ def docs_url(version: str, doc_id: str) -> str:
     return f"{host}/docs/{path}"
 
 
+FEATURE_GATES_DIR = "reference/command-line-tools-reference/feature-gates"
+
+
+def load_feature_gates(docs_root: Path) -> FeatureGates:
+    """Gate name -> stages, from the per-gate pages of this release."""
+    gates: FeatureGates = {}
+    folder = docs_root / FEATURE_GATES_DIR
+    if not folder.is_dir():
+        return gates
+    for path in sorted(folder.glob("*.md")):
+        meta, _ = split_front_matter(path.read_text(encoding="utf-8", errors="replace"))
+        stages = meta.get("stages")
+        if isinstance(stages, list) and stages:
+            gates[str(meta.get("title") or path.stem).strip()] = [
+                s for s in stages if isinstance(s, dict)
+            ]
+    return gates
+
+
 def iter_documents(
     docs_root: Path,
     version: str,
@@ -68,6 +94,7 @@ def iter_documents(
     ``exclude`` drops path prefixes, e.g. ["reference/kubernetes-api"].
     """
     wanted = {s.strip("/") for s in sections} if sections else None
+    feature_gates = load_feature_gates(docs_root)
     skipped = tuple(e.strip("/") + "/" for e in exclude or ())
     for path in sorted(docs_root.rglob("*.md")):
         relative = path.relative_to(docs_root).as_posix()
@@ -78,7 +105,13 @@ def iter_documents(
         meta, body = split_front_matter(path.read_text(encoding="utf-8", errors="replace"))
         if meta.get("draft") is True:
             continue
-        body = clean_hugo(body, version)
+        body = clean_hugo(body, version, feature_gates)
+        stages = meta.get("stages")
+        if meta.get("content_type") == "feature_gate" and isinstance(stages, list):
+            # The stage history lives only in front matter; without it a gate page says
+            # what the gate does but never when it went beta or GA.
+            summary = feature_gate_summary([s for s in stages if isinstance(s, dict)])
+            body = f"{summary}\n\n{body}"
         description = str(meta.get("description") or "").strip()
         if description:
             body = f"{description}\n\n{body}".strip()

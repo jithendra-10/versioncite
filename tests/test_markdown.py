@@ -1,5 +1,12 @@
 from rag.ingest.k8s_docs import doc_id_for, docs_url
-from rag.ingest.markdown import clean_hugo, pack, slugify, split_front_matter, split_sections
+from rag.ingest.markdown import (
+    clean_hugo,
+    feature_gate_summary,
+    pack,
+    slugify,
+    split_front_matter,
+    split_sections,
+)
 
 
 def test_front_matter_parsed_and_removed():
@@ -78,3 +85,60 @@ def test_release_number_shortcodes_use_the_docs_version():
     )
     assert text == "apply v1.36.x, previous 1.35, next 1.37, binary v1.36"
     assert clean_hugo("v{{< skew currentVersion >}}") == "v"  # unknown version: dropped
+
+
+GATE_PAGE = """---
+title: SidecarContainers
+content_type: feature_gate
+stages:
+  - stage: alpha
+    defaultValue: false
+    fromVersion: "1.28"
+    toVersion: "1.28"
+  - stage: beta
+    defaultValue: true
+    fromVersion: "1.29"
+    toVersion: "1.32"
+  - stage: stable
+    defaultValue: true
+    locked: true
+    fromVersion: "1.33"
+---
+Allow restartable init containers.
+"""
+
+
+def test_feature_gate_state_resolves_like_hugo(tmp_path):
+    from rag.ingest.k8s_docs import FEATURE_GATES_DIR, iter_documents, load_feature_gates
+
+    gates_dir = tmp_path / FEATURE_GATES_DIR
+    gates_dir.mkdir(parents=True)
+    (gates_dir / "SidecarContainers.md").write_text(GATE_PAGE, encoding="utf-8")
+    page = tmp_path / "concepts" / "sidecars.md"
+    page.parent.mkdir()
+    page.write_text(
+        '---\ntitle: Sidecars\n---\n{{< feature-state feature_gate_name="SidecarContainers" >}}\n'
+        'Text.\n{{< feature-state feature_gate_name="NoSuchGate" >}}\n',
+        encoding="utf-8",
+    )
+
+    gates = load_feature_gates(tmp_path)
+    assert [s["stage"] for s in gates["SidecarContainers"]] == ["alpha", "beta", "stable"]
+    assert feature_gate_summary(gates["SidecarContainers"]) == (
+        "Stages: alpha (v1.28, disabled by default); beta (v1.29 to v1.32, enabled by default); "
+        "stable (since v1.33, enabled by default, locked)."
+    )
+    rendered = clean_hugo(page.read_text(encoding="utf-8").split("---\n", 2)[2], "1.36", gates)
+    assert rendered.startswith(
+        "(Feature state: Kubernetes v1.33 [stable], feature gate SidecarContainers, "
+        "enabled by default)"
+    )
+    assert "(Feature gate: NoSuchGate)" in rendered
+
+    docs = {d.doc_id: d for d in iter_documents(tmp_path, "1.36")}
+    gate_doc = docs[f"{FEATURE_GATES_DIR}/SidecarContainers"]
+    assert gate_doc.body.startswith("Stages: alpha (v1.28") and "restartable" in gate_doc.body
+    assert "[stable]" in docs["concepts/sidecars"].body
+    # An explicit state attribute still wins over the gate lookup.
+    explicit = '{{< feature-state for_k8s_version="v1.30" state="beta" >}}'
+    assert clean_hugo(explicit, "1.36", gates) == "(Feature state: Kubernetes v1.30 [beta])"
