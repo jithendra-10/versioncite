@@ -11,6 +11,7 @@ import numpy as np
 from rag.lexical import BM25Index
 from rag.models import Chunk, SearchHit
 from rag.store.base import EmbedderMismatchError
+from rag.versions import sort_versions
 
 
 class LocalStore:
@@ -77,6 +78,17 @@ class LocalStore:
 
     def hashes(self, version: str) -> dict[str, str]:
         return {i: c.content_hash for i, c in self._chunks.items() if c.version == version}
+
+    def vectors_for_hashes(self, content_hashes: Sequence[str]) -> dict[str, np.ndarray]:
+        wanted = set(content_hashes)
+        found: dict[str, np.ndarray] = {}
+        for chunk_id, chunk in self._chunks.items():
+            if chunk.content_hash in wanted and chunk.content_hash not in found:
+                found[chunk.content_hash] = self._vectors[chunk_id]
+        return found
+
+    def versions(self) -> list[str]:
+        return sort_versions({c.version for c in self._chunks.values()})
 
     def search(self, query: np.ndarray, k: int, version: str | None = None) -> list[SearchHit]:
         ids = [i for i, c in self._chunks.items() if version is None or c.version == version]
