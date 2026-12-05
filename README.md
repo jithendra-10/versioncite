@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M3 done**: four Kubernetes releases (1.33–1.36, 27,099 chunks) in one index, version-aware retrieval, and 16 version-conflict questions (golden set v2, 66 items). **M4 in progress**: answers with numbered citations and abstention, an LLM client for any OpenAI-compatible server, and an answer eval are built and tested offline; no model has answered the golden set yet (see M4 below). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M4 in progress**: a local 4B model (Qwen3-4B-Instruct, llama.cpp, CPU only) answers the 66-question golden set with numbered citations and abstention: abstain accuracy 0.985, key-fact accuracy 0.933, 0 invalid citations, ~38 s per question. Contextual Retrieval and full judge calibration are still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -59,7 +59,7 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 | + Reranker, top 10 (default) | 0.929 | 0.843 | TBD | TBD | 15.9 s (retrieval, CPU) | TBD |
 | + Contextual Retrieval | TBD | TBD | TBD | TBD | TBD | TBD |
 
-Retrieval metrics are document-level. The rows above are on the 42 answerable questions of golden set v1 (50 items), single-release index; the M3 results below use golden set v2 (58 answerable) on the four-release index. Faithfulness, abstain accuracy and cost need answer generation, which starts in M4. All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
+Retrieval metrics are document-level. The rows above are on the 42 answerable questions of golden set v1 (50 items), single-release index; the M3 results below use golden set v2 (58 answerable) on the four-release index. Faithfulness, abstain accuracy and cost need answer generation: see the M4 results below (golden set v2, four-release index, so not a row of this table). All latencies are measured on a laptop CPU (no GPU); the reranker number is a CPU number, not a deployment number.
 
 **Failure attribution:** tag each failed question by where it broke (retrieval, context assembly or generation) instead of reporting one accuracy number.
 
@@ -77,7 +77,7 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
 2. **M2:** add hybrid search, RRF and the reranker; ablation table v1. _Done._
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions. _Done._
-4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval built; first run, judge calibration and Contextual Retrieval to go._
+4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval done, first full run measured; full judge calibration and Contextual Retrieval to go._
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
 6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
 
@@ -125,18 +125,35 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 
 ## Results
 
-### Answers, citations and abstention (M4, in progress)
+### Answers, citations and abstention (M4)
 
-Built and tested offline, not yet run against a model:
+**How answers work.** The top 5 chunks (9,000-character budget, ~1.6k prompt tokens on average) go to the model as numbered `<source>` blocks with their release. The model must cite a source number after each factual sentence, or reply exactly "I don't know based on these docs." Citations are parsed back to chunk, page, release and section; cited numbers with no matching source are reported, not dropped. An answer is an abstention if it opens with "I don't know", or says it and cites nothing. With no retrieved sources the model is never called. Server errors count as failures in every metric.
 
-- **Answer format.** The top 5 chunks (9,000-character budget, so a small local model reads ~2.5k tokens) go to the model as numbered `<source>` blocks with their release. The model must cite a source number after each factual sentence, or reply exactly "I don't know based on these docs." Citations are parsed back to chunk, page, release and section; cited numbers with no matching source are reported, not dropped silently.
-- **Abstention.** An answer is an abstention if it opens with "I don't know", or says it and cites nothing; a cited answer that admits not knowing one detail still counts as an answer. With no retrieved sources the model is never called.
-- **Answer eval** (`rag eval-answers`), one row per question type:
-  - `abstain_acc`, `abstain_recall` (unanswerable questions abstained), `false_abstain` (answerable questions abstained);
-  - `cited`, `invalid_cite`, `cite_precision` (cited pages that are labelled relevant; pages from the wrong release never count, and labels are not exhaustive, so this is a lower bound);
-  - `key_acc`: 15 golden items with crisp facts (ports, flags, defaults) now carry `answer_keys`, matched as whole tokens after stripping citation markers, so "6" does not match "v1.36" or "[6]";
-  - `faithful` and `correct` from an LLM judge, for what string checks cannot grade (e.g. "beta, not yet stable" defeats keyword matching). Every verdict is saved with its reason for the hand-labelled calibration M4 still owes; until then the judge numbers are uncalibrated.
-- **Server errors count as failures** in every metric, never as passes or silent skips.
+**First run:** all 66 golden items, hybrid retrieval without reranker, version picked from the question (`version-mode query`), Qwen3-4B-Instruct-2507 Q4_K_M on llama.cpp `llama-server` (Ryzen 5 5600H, 6 threads, no GPU). The same model is the judge. Report: `evals/reports/20261205T110721Z-answers-hybrid-qwen3-4b-rescored.md`.
+
+| Slice | n | abstain_acc | false_abstain | cited | invalid_cite | cite_precision | key_acc | faithful (judge) | correct (judge) |
+|---|---|---|---|---|---|---|---|---|---|
+| **overall** | 66 | **0.985** | 0.017 | 1.000 | 0.000 | 0.659 | **0.933** | 0.982 | 0.903 |
+| single_hop | 20 | 1.000 | 0.000 | 1.000 | 0.000 | 0.529 | 1.000 | 1.000 | 1.000 |
+| exact_string | 14 | 0.929 | 0.071 | 1.000 | 0.000 | 0.733 | 0.929 | 1.000 | 1.000 |
+| multi_hop | 8 | 1.000 | 0.000 | 1.000 | 0.000 | 0.769 | – | 1.000 | – |
+| version_conflict | 16 | 1.000 | 0.000 | 1.000 | 0.000 | 0.724 | – | 0.938 | 0.812 |
+| unanswerable | 8 | 1.000 (8/8 abstained) | – | – | – | – | – | – | – |
+
+- **Latency:** p50 37.7 s, p95 56.4 s per question (retrieval + generation), ~80 completion tokens per answer. CPU prompt processing of ~1.6k tokens is most of it. That is a laptop number, not a deployment number. Cost: $0 (local).
+- **Abstention works in both directions.** All 8 unanswerable questions got the abstain phrase, and only 1 of 58 answerable ones did (`e13`, below).
+- **Every answer cites, and no citation points at a source that does not exist.** `cite_precision` is a lower bound: golden labels list the pages a question needs, not every page that also states the fact.
+- **The 4 real failures, by where they broke:**
+  - `e13` "kubelet's default `--max-pods`" (**retrieval, chunk level**): the right page ranked first, but not the chunk that holds the flag. The model saw `"maxPods": 110` in an example config, said it could not tell if that was the default, and abstained. Wrong, but cautious.
+  - `v01` "is in-place resize still beta in 1.34?" (**generation**): every source said `v1.33 [beta] ... enabled by default`, and the model answered "no longer beta".
+  - `v07` "OCI image volume in 1.34 without a feature gate?" (**generation**): it opened with "Yes" and concluded the opposite in the same answer.
+  - `v05` "user namespaces GA in 1.35?" (**retrieval + generation**): the two top sources were neighbouring alpha-only gates (`UserNamespacesStatelessPodsSupport`, `...PodSecurityStandards`), the `UserNamespacesSupport` gate page was not retrieved, and the model called the feature alpha although source 3 says beta. "Not GA" was still right.
+  
+  Version-conflict questions are where the small model fails: 3 of 16 wrong, all on beta/default reasoning, even when retrieval got the right release.
+- **Two grading bugs found by reading the failures, fixed, then rescored** (`rag rescore-answers` re-applies the deterministic checks and drops ungradable verdicts from the saved answers; no model calls):
+  - the judge prompt passed a missing reference answer as the word "none", and the 4B judge read it as "the right answer is none", failing 2 correct answers. Items without a reference now get a faithfulness-only prompt;
+  - `key_match` refused a key after a dot, so `.spec.ttlSecondsAfterFinished` missed the key `ttlSecondsAfterFinished`. The dot rule now applies only to numeric keys, where it belongs ("6" is not in "1.6").
+- **Judge calibration (partial, 16 answers).** I hand-labelled all 16 version-conflict answers. On **correctness** the judge agrees with me 16/16. On **faithfulness** it agrees on 13/16: it passed `v05` (says alpha), `v07` (self-contradiction) and `v06` (adds "fully integrated and secure", which no source says). My faithfulness on that slice is 12/16 = 0.75 against the judge's 0.938. **So the judge's `faithful` numbers are too generous; read them as an upper bound** until a stronger judge and the ~50-answer calibration set exist.
 
 ### Multiple releases (M3)
 

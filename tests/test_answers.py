@@ -11,9 +11,11 @@ import pytest
 from rag.answer import ABSTAIN_TEXT, Answerer, format_sources, is_abstention, parse_citations
 from rag.embed import HashEmbedder
 from rag.evals.answers import (
+    judge_answer,
     key_match,
     parse_verdict,
     render_answer_report,
+    rescore_answer_report,
     run_answer_eval,
     write_answer_report,
 )
@@ -97,6 +99,9 @@ def test_key_match_is_token_exact_and_ignores_citations():
     assert key_match("Allow, Forbid or Replace", [["Allow"], ["Forbid"], ["Replace"]])
     assert not key_match("Allow or Forbid", [["Allow"], ["Forbid"], ["Replace"]])
     assert key_match("Up to 1 MiB [3].", [["1MiB", "1 MiB"]])
+    # Field names may follow a dot; numbers may not.
+    assert key_match("Set `.spec.ttlSecondsAfterFinished` [1].", [["ttlSecondsAfterFinished"]])
+    assert not key_match("Version 1.6 [1].", [["6"]])
 
 
 def test_parse_verdict_is_strict():
@@ -208,3 +213,70 @@ def test_openai_compatible_client_against_a_stub_server():
         server.shutdown()
     with pytest.raises(LLMError, match="Cannot reach"):
         OpenAICompatibleLLM(base, "local-model", timeout=2).chat([{"role": "user", "content": "x"}])
+
+
+def test_judge_skips_correctness_without_a_reference():
+    from rag.answer import Answer
+
+    answer = Answer(
+        question="q",
+        versions=[],
+        text="StatefulSet [1].",
+        abstained=False,
+        citations=[],
+        invalid_citations=[],
+        sources=[],
+        llm="x",
+        context="<source/>",
+    )
+    judge = ScriptedLLM(lambda m: '{"faithful": true, "correct": false, "reason": "r"}', "j")
+    no_ref = GoldenItem(
+        id="a", question="q", type="single_hop", version=VERSION, relevant_doc_ids=["d"]
+    )
+    v = judge_answer(judge, no_ref, answer)
+    assert v.faithful is True and v.correct is None
+    assert "REFERENCE ANSWER" not in judge.calls[-1][0]["content"]
+    with_ref = no_ref.model_copy(update={"reference_answer": "StatefulSet"})
+    assert judge_answer(judge, with_ref, answer).correct is False
+    assert "REFERENCE ANSWER: StatefulSet" in judge.calls[-1][0]["content"]
+
+
+def test_rescore_reapplies_keys_and_drops_unreferenced_correctness(store: LocalStore):
+    items = [
+        GoldenItem(
+            id="k",
+            question="Which Job field cleans up finished Jobs?",
+            type="exact_string",
+            version=VERSION,
+            relevant_doc_ids=[LIFECYCLE],
+            reference_answer="ttlSecondsAfterFinished",
+            answer_keys=[["ttlSecondsAfterFinished"]],
+        ),
+        GoldenItem(
+            id="n",
+            question="pod termination grace period",
+            type="single_hop",
+            version=VERSION,
+            relevant_doc_ids=[LIFECYCLE],
+        ),
+    ]
+    llm = ScriptedLLM(lambda m: "Use .spec.ttlSecondsAfterFinished [1].")
+    judge = ScriptedLLM(lambda m: '{"faithful": true, "correct": false, "reason": "r"}', "j")
+    report = run_answer_eval(items, Answerer(BM25Retriever(store), llm), "r", "g", judge=judge)
+    # Simulate a report saved by older rules: key missed, correctness graded without reference.
+    for r in report.items:
+        r.key_match = False if r.id == "k" else None
+        r.verdict.correct = False
+    old = report.model_copy(update=_summaries_of(report.items))
+    new = rescore_answer_report(old, items)
+    by_id = {r.id: r for r in new.items}
+    assert by_id["k"].key_match is True and by_id["k"].verdict.correct is False
+    assert by_id["n"].verdict.correct is None and by_id["n"].verdict.faithful is True
+    assert new.overall["key_acc"] == 1.0 and new.overall["correct"] == 0.0
+    assert old.items[0].key_match is False  # the saved report is not modified
+
+
+def _summaries_of(results):
+    from rag.evals.answers import _summaries
+
+    return _summaries(list(results))

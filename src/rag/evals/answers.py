@@ -44,12 +44,14 @@ def _normalize(text: str) -> str:
 def key_match(answer_text: str, keys: Sequence[Sequence[str]]) -> bool:
     """Every group must match; a group matches if any alternative appears as a token."""
     text = _normalize(answer_text)
-    for group in keys:
-        if not any(
-            re.search(rf"(?<![\w.]){re.escape(_normalize(alt))}(?!\w)", text) for alt in group
-        ):
-            return False
-    return True
+    return all(any(_key_re(_normalize(alt)).search(text) for alt in group) for group in keys)
+
+
+def _key_re(key: str) -> re.Pattern[str]:
+    # A number must not follow a dot ("6" is not in "1.6"); a field name may
+    # (".spec.ttlSecondsAfterFinished" contains "ttlSecondsAfterFinished").
+    before = r"(?<![\w.])" if key[:1].isdigit() else r"(?<!\w)"
+    return re.compile(rf"{before}{re.escape(key)}(?!\w)")
 
 
 class Verdict(BaseModel):
@@ -71,10 +73,26 @@ ANSWER TO GRADE: {answer}
 Decide:
 - faithful: true if every factual claim in the answer is supported by the sources, else false.
 - correct: true if the answer agrees with the reference answer on what the question asks,
-  false if it contradicts or misses it; null if the reference answer is "none".
+  false if it contradicts or misses it.
 
 Reply with only a JSON object:
-{{"faithful": true or false, "correct": true, false or null, "reason": "one short sentence"}}"""
+{{"faithful": true or false, "correct": true or false, "reason": "one short sentence"}}"""
+
+# Without a reference answer only faithfulness is graded. Passing a placeholder such as
+# "none" as the reference made a small judge read it as "the right answer is none".
+JUDGE_PROMPT_NO_REFERENCE = """You grade an answer to a question about Kubernetes.
+
+SOURCES (the only evidence the answer was allowed to use):
+{sources}
+
+QUESTION: {question}
+ANSWER TO GRADE: {answer}
+
+Decide:
+- faithful: true if every factual claim in the answer is supported by the sources, else false.
+
+Reply with only a JSON object:
+{{"faithful": true or false, "reason": "one short sentence"}}"""
 
 
 def parse_verdict(raw: str) -> Verdict:
@@ -94,17 +112,19 @@ def parse_verdict(raw: str) -> Verdict:
 
 
 def judge_answer(judge: LLM, item: GoldenItem, answer: Answer) -> Verdict:
-    prompt = JUDGE_PROMPT.format(
-        sources=answer.context or "(none)",
-        question=item.question,
-        reference=item.reference_answer or "none",
-        answer=answer.text,
-    )
+    fields = {"sources": answer.context or "(none)", "question": item.question}
+    if item.reference_answer:
+        prompt = JUDGE_PROMPT.format(reference=item.reference_answer, answer=answer.text, **fields)
+    else:
+        prompt = JUDGE_PROMPT_NO_REFERENCE.format(answer=answer.text, **fields)
     try:
         response = judge.chat([{"role": "user", "content": prompt}], max_tokens=200)
     except LLMError as exc:
         return Verdict(raw=f"judge error: {exc}"[:1000])
-    return parse_verdict(response.text)
+    verdict = parse_verdict(response.text)
+    if not item.reference_answer:
+        verdict.correct = None  # nothing to grade correctness against
+    return verdict
 
 
 class AnswerItemResult(BaseModel):
@@ -247,9 +267,6 @@ def run_answer_eval(
         if on_progress:
             on_progress(f"[{n}/{len(items)}] {item.id}: {latency / 1000:.1f}s")
 
-    grouped: dict[str, list[AnswerItemResult]] = defaultdict(list)
-    for r in results:
-        grouped[r.type].append(r)
     return AnswerReport(
         config=config,
         llm=answerer.llm.name,
@@ -259,14 +276,46 @@ def run_answer_eval(
         created_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         version_mode=version_mode,
         n_items=len(results),
-        overall=_metrics(results),
-        by_type={t: _metrics(rs) for t, rs in sorted(grouped.items())},
         latency_ms={
             "p50": round(percentile(latencies, 50), 1),
             "p95": round(percentile(latencies, 95), 1),
         },
         items=results,
+        **_summaries(results),
     )
+
+
+def _summaries(results: list[AnswerItemResult]) -> dict:
+    grouped: dict[str, list[AnswerItemResult]] = defaultdict(list)
+    for r in results:
+        grouped[r.type].append(r)
+    return {
+        "overall": _metrics(results),
+        "by_type": {t: _metrics(rs) for t, rs in sorted(grouped.items())},
+    }
+
+
+def rescore_answer_report(report: AnswerReport, items: Sequence[GoldenItem]) -> AnswerReport:
+    """Re-apply the deterministic checks to saved answers, without calling any model.
+
+    Answer keys are matched again with the current rules, and judge correctness is
+    dropped for items that have no reference answer. Judge faithfulness is kept as is.
+    """
+    golden = {i.id: i for i in items}
+    results = []
+    for r in report.items:
+        r = r.model_copy(deep=True)
+        item = golden.get(r.id)
+        if item is not None and r.error is None:
+            r.key_match = (
+                None
+                if item.answer_keys is None
+                else (not r.abstained and key_match(r.answer, item.answer_keys))
+            )
+            if r.verdict and not item.reference_answer:
+                r.verdict.correct = None
+        results.append(r)
+    return report.model_copy(update={"items": results, **_summaries(results)})
 
 
 def render_answer_report(report: AnswerReport) -> str:
