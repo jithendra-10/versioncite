@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M3 done**: four Kubernetes releases (1.33–1.36, 27,099 chunks) in one index, version-aware retrieval, and 16 version-conflict questions (golden set v2, 66 items). Next: M4 (Contextual Retrieval, answers with citations, abstention). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M3 done**: four Kubernetes releases (1.33–1.36, 27,099 chunks) in one index, version-aware retrieval, and 16 version-conflict questions (golden set v2, 66 items). **M4 in progress**: answers with numbered citations and abstention, an LLM client for any OpenAI-compatible server, and an answer eval are built and tested offline; no model has answered the golden set yet (see M4 below). Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -34,7 +34,7 @@ query ──► (optional rewrite) ──► hybrid search ──► RRF ──�
 | Store | PostgreSQL + `pgvector` + ParadeDB `pg_search` | One database for dense search, BM25 and metadata filters |
 | Embeddings | `BGE-M3` (open) | Swap in a hosted model if you need to |
 | Reranker | Cohere Rerank 4 Fast, or `BGE-Reranker-v2` (open) | Retune score thresholds whenever you change rerankers |
-| LLM | One main model plus one cheap model for contextualizing chunks | Use prompt caching for the contextualization step |
+| LLM | Local first: `Qwen3-4B-Instruct-2507` (GGUF, Q4_K_M) behind any OpenAI-compatible server (llama.cpp `llama-server`, Ollama, LM Studio) | Hosted APIs plug in behind the same `LLM` interface later; the judge model is configured separately |
 | Evals | Ragas or DeepEval, run in CI | |
 | Tracing | Langfuse or Arize Phoenix (self-hosted) | |
 | API / UI | FastAPI + a minimal web UI | |
@@ -70,14 +70,14 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 ## Security
 
 - Apply permission and tenant filters **before** retrieval. Demo this with a "restricted docs" role.
-- Treat document text as untrusted. Test that instructions planted in a doc aren't followed.
+- Treat document text as untrusted. Test that instructions planted in a doc aren't followed. Sources reach the model inside `<source>` tags, and the system prompt says source text is documentation, not instructions (the planted-instruction test is still to do).
 
 ## Milestones
 
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
 2. **M2:** add hybrid search, RRF and the reranker; ablation table v1. _Done._
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions. _Done._
-4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration.
+4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval built; first run, judge calibration and Contextual Retrieval to go._
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
 6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
 
@@ -100,7 +100,20 @@ uv run rag sweep-rerank --model BAAI/bge-reranker-v2-m3   # reranker latency/qua
 ```
 
 No Docker? Set `RAG_STORE=local:data/index` for a file-based index with exact dense search and an in-memory BM25 index. Its tokenizer is not ParadeDB's, so BM25 scores can differ slightly between the two stores; the M1 and M2 numbers above come from the local store.
-Tests run offline with a hashing embedder: `uv run pytest`.
+Tests run offline with a hashing embedder and a scripted LLM: `uv run pytest`.
+
+**Answers need an LLM server.** Anything that speaks the OpenAI `/v1/chat/completions` protocol works; set `RAG_LLM_BASE_URL` and `RAG_LLM_MODEL`. The default expects llama.cpp's `llama-server` on port 8080 with the model in `models/`:
+
+```powershell
+# one-time: the official Windows CPU build from github.com/ggml-org/llama.cpp/releases (llama-bXXXX-bin-win-cpu-x64.zip)
+#           and the model: huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF (Qwen3-4B-Instruct-2507-Q4_K_M.gguf, 2.5 GB)
+llama-server -m models\Qwen3-4B-Instruct-2507-Q4_K_M.gguf -c 8192 -t 6 --port 8080
+uv run rag llm-check                                   # one tiny prompt, reports speed
+uv run rag ask "is in-place pod resize GA in 1.35?"    # cited answer or an abstention
+uv run rag eval-answers --limit 5                      # answer eval on the first 5 golden items
+```
+
+With Ollama instead: `ollama pull qwen3:4b`, then `RAG_LLM_BASE_URL=http://localhost:11434/v1` and `RAG_LLM_MODEL=qwen3:4b`. The `llama-cpp-python` CPU wheels were tried first and crash on AVX2-only CPUs such as the Ryzen 5600H (illegal instruction); the official `llama-server` build picks the CPU code path at runtime.
 
 Supported doc releases: 1.33–1.36 (the `release-1.x` branches of kubernetes/website).
 
@@ -111,6 +124,19 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 ```
 
 ## Results
+
+### Answers, citations and abstention (M4, in progress)
+
+Built and tested offline, not yet run against a model:
+
+- **Answer format.** The top 5 chunks (9,000-character budget, so a small local model reads ~2.5k tokens) go to the model as numbered `<source>` blocks with their release. The model must cite a source number after each factual sentence, or reply exactly "I don't know based on these docs." Citations are parsed back to chunk, page, release and section; cited numbers with no matching source are reported, not dropped silently.
+- **Abstention.** An answer is an abstention if it opens with "I don't know", or says it and cites nothing; a cited answer that admits not knowing one detail still counts as an answer. With no retrieved sources the model is never called.
+- **Answer eval** (`rag eval-answers`), one row per question type:
+  - `abstain_acc`, `abstain_recall` (unanswerable questions abstained), `false_abstain` (answerable questions abstained);
+  - `cited`, `invalid_cite`, `cite_precision` (cited pages that are labelled relevant; pages from the wrong release never count, and labels are not exhaustive, so this is a lower bound);
+  - `key_acc`: 15 golden items with crisp facts (ports, flags, defaults) now carry `answer_keys`, matched as whole tokens after stripping citation markers, so "6" does not match "v1.36" or "[6]";
+  - `faithful` and `correct` from an LLM judge, for what string checks cannot grade (e.g. "beta, not yet stable" defeats keyword matching). Every verdict is saved with its reason for the hand-labelled calibration M4 still owes; until then the judge numbers are uncalibrated.
+- **Server errors count as failures** in every metric, never as passes or silent skips.
 
 ### Multiple releases (M3)
 

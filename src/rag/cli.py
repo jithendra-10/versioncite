@@ -1,4 +1,4 @@
-"""Command line: rag fetch-docs | index | query | eval | stats."""
+"""Command line: fetch-docs | index | query | ask | eval | eval-answers | sweep-rerank | stats."""
 
 from __future__ import annotations
 
@@ -8,12 +8,15 @@ from typing import Annotated
 
 import typer
 
-from rag.config import get_settings
+from rag.answer import Answerer
+from rag.config import Settings, get_settings
 from rag.embed import get_embedder
+from rag.evals.answers import render_answer_report, run_answer_eval, write_answer_report
 from rag.evals.runner import load_golden, render_markdown, run_retrieval_eval, write_report
 from rag.evals.sweep import render_sweep, run_rerank_sweep, write_sweep
 from rag.indexer import index_chunks
 from rag.ingest.k8s_docs import build_chunks, fetch_docs
+from rag.llm import LLM, LLMError, get_llm
 from rag.retrieval import (
     BM25Retriever,
     CrossEncoderReranker,
@@ -248,6 +251,123 @@ def sweep_rerank(
         store.close()
     json_path, md_path = write_sweep(report, settings.reports_dir)
     typer.echo(render_sweep(report))
+    typer.echo(f"Wrote {md_path} and {json_path}")
+
+
+def make_llm(settings: Settings, judge: bool = False) -> LLM:
+    if judge and (settings.judge_base_url or settings.judge_model):
+        return get_llm(
+            settings.judge_base_url or settings.llm_base_url,
+            settings.judge_model or settings.llm_model,
+            settings.llm_api_key,
+            settings.llm_timeout,
+        )
+    return get_llm(
+        settings.llm_base_url, settings.llm_model, settings.llm_api_key, settings.llm_timeout
+    )
+
+
+@app.command("llm-check")
+def llm_check() -> None:
+    """Send one tiny prompt to the configured LLM endpoint and report speed."""
+    settings = get_settings()
+    llm = make_llm(settings)
+    try:
+        reply = llm.chat([{"role": "user", "content": "Reply with the single word: ready"}], 8)
+    except LLMError as exc:
+        typer.echo(f"LLM not reachable: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"{llm.name}: {reply.text!r} in {reply.latency_ms / 1000:.1f}s")
+
+
+@app.command()
+def ask(
+    question: str,
+    version: Annotated[str | None, typer.Option("--version", "-v")] = None,
+    retriever_kind: RetrieverOpt = None,
+    rerank: RerankOpt = None,
+) -> None:
+    """Answer a question from the docs, with numbered citations (or an abstention)."""
+    settings = get_settings()
+    store = make_store(settings.store, settings.database_url)
+    try:
+        retriever, _ = build_retriever(store, retriever_kind, rerank)
+        answerer = Answerer(
+            retriever,
+            make_llm(settings),
+            max_sources=settings.answer_sources,
+            max_chars=settings.answer_max_chars,
+            max_tokens=settings.answer_max_tokens,
+        )
+        try:
+            answer = answerer.answer(question, version=version)
+        except LLMError as exc:
+            typer.echo(f"LLM error: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    finally:
+        store.close()
+    typer.echo(answer.text)
+    if answer.citations:
+        typer.echo("\nSources:")
+        for s in answer.citations:
+            typer.echo(f"  [{s.number}] v{s.version} {s.title} > {s.section or '(intro)'}")
+            typer.echo(f"      {s.url}")
+    if answer.invalid_citations:
+        typer.echo(f"\n(cited sources that do not exist: {answer.invalid_citations})")
+    typer.echo(
+        f"\n(retrieval {answer.retrieval_ms:.0f} ms, generation "
+        f"{answer.generation_ms / 1000:.1f} s, {answer.prompt_tokens} prompt tokens)"
+    )
+
+
+@app.command("eval-answers")
+def eval_answers(
+    golden: Annotated[Path, typer.Option(help="Golden set (JSONL)")] = Path(
+        "evals/golden/k8s.jsonl"
+    ),
+    config: Annotated[str | None, typer.Option(help="Name for this run")] = None,
+    ids: Annotated[str, typer.Option(help="Comma-separated item ids to run (default: all)")] = "",
+    limit: Annotated[int, typer.Option(help="Run only the first N items (0 = all)")] = 0,
+    judge: Annotated[bool, typer.Option("--judge/--no-judge", help="Grade with an LLM")] = True,
+    retriever_kind: RetrieverOpt = None,
+    rerank: RerankOpt = None,
+    version_mode: Annotated[
+        str, typer.Option(help="query: the system finds the release; oracle: it is given")
+    ] = "query",
+) -> None:
+    """Answer golden questions and score abstention, citations, exact facts and the judge."""
+    if version_mode not in ("oracle", "query"):
+        raise typer.BadParameter("version-mode is oracle or query")
+    settings = get_settings()
+    items = load_golden(golden)
+    if ids:
+        wanted = {i.strip() for i in ids.split(",") if i.strip()}
+        items = [i for i in items if i.id in wanted]
+    if limit:
+        items = items[:limit]
+    store = make_store(settings.store, settings.database_url)
+    try:
+        retriever, name = build_retriever(store, retriever_kind, rerank)
+        answerer = Answerer(
+            retriever,
+            make_llm(settings),
+            max_sources=settings.answer_sources,
+            max_chars=settings.answer_max_chars,
+            max_tokens=settings.answer_max_tokens,
+        )
+        report = run_answer_eval(
+            items,
+            answerer,
+            config or f"{name}-{settings.llm_model}",
+            golden.as_posix(),
+            judge=make_llm(settings, judge=True) if judge else None,
+            version_mode="oracle" if version_mode == "oracle" else "query",
+            on_progress=typer.echo,
+        )
+    finally:
+        store.close()
+    json_path, md_path = write_answer_report(report, settings.reports_dir)
+    typer.echo(render_answer_report(report))
     typer.echo(f"Wrote {md_path} and {json_path}")
 
 

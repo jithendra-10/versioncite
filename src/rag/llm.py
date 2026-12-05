@@ -1,0 +1,122 @@
+"""LLM clients. One interface; the backend is configuration, not code.
+
+``OpenAICompatibleLLM`` speaks the ``/v1/chat/completions`` protocol, which local
+servers (llama.cpp's ``llama-server``, Ollama, LM Studio, vLLM) and many hosted APIs
+share. Other APIs get their own class behind the same ``LLM`` protocol later.
+``ScriptedLLM`` replays canned replies so tests never need a model.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Sequence
+from typing import Protocol
+
+from pydantic import BaseModel
+
+Message = dict[str, str]  # {"role": "system" | "user" | "assistant", "content": "..."}
+
+# Some local models emit a reasoning block before the answer; it is never part of the answer.
+_THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+
+
+class LLMError(RuntimeError):
+    """The model server could not be reached or returned something unusable."""
+
+
+class LLMResponse(BaseModel):
+    text: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    latency_ms: float = 0.0
+
+
+class LLM(Protocol):
+    name: str
+
+    def chat(
+        self, messages: Sequence[Message], max_tokens: int = 512, temperature: float = 0.0
+    ) -> LLMResponse: ...
+
+
+class OpenAICompatibleLLM:
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        api_key: str | None = None,
+        timeout: float = 600.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+        self.timeout = timeout
+        self.name = f"{model} @ {self.base_url}"
+
+    def chat(
+        self, messages: Sequence[Message], max_tokens: int = 512, temperature: float = 0.0
+    ) -> LLMResponse:
+        body = json.dumps(
+            {
+                "model": self.model,
+                "messages": list(messages),
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+                "stream": False,
+            }
+        ).encode()
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions", data=body, headers=headers, method="POST"
+        )
+        start = time.perf_counter()
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            raise LLMError(f"{self.name} returned HTTP {exc.code}: {detail}") from exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            raise LLMError(f"Cannot reach {self.name}: {exc}") from exc
+        latency = (time.perf_counter() - start) * 1000
+        try:
+            text = payload["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"{self.name} returned no message: {str(payload)[:300]}") from exc
+        usage = payload.get("usage") or {}
+        return LLMResponse(
+            text=_THINK_RE.sub("", text).strip(),
+            prompt_tokens=int(usage.get("prompt_tokens") or 0),
+            completion_tokens=int(usage.get("completion_tokens") or 0),
+            latency_ms=round(latency, 1),
+        )
+
+
+class ScriptedLLM:
+    """Test double: ``reply(messages) -> text``. Records every call."""
+
+    def __init__(self, reply: Callable[[Sequence[Message]], str], name: str = "scripted") -> None:
+        self.reply = reply
+        self.name = name
+        self.calls: list[list[Message]] = []
+
+    def chat(
+        self, messages: Sequence[Message], max_tokens: int = 512, temperature: float = 0.0
+    ) -> LLMResponse:
+        self.calls.append(list(messages))
+        text = self.reply(messages)
+        return LLMResponse(
+            text=_THINK_RE.sub("", text).strip(),
+            prompt_tokens=sum(len(m["content"]) // 4 for m in messages),
+            completion_tokens=len(text) // 4,
+        )
+
+
+def get_llm(base_url: str, model: str, api_key: str | None = None, timeout: float = 600.0) -> LLM:
+    return OpenAICompatibleLLM(base_url, model, api_key=api_key or None, timeout=timeout)

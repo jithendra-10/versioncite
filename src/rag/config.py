@@ -31,6 +31,19 @@ class Settings(BaseSettings):
     version_aware: bool = True
     default_version: str = ""
 
+    # Answer generation: any OpenAI-compatible chat endpoint. Defaults fit llama.cpp's
+    # llama-server on its default port; Ollama is http://localhost:11434/v1.
+    llm_base_url: str = "http://localhost:8080/v1"
+    llm_model: str = "qwen3-4b-instruct-2507"
+    llm_api_key: str = ""  # only for hosted APIs; never commit it
+    llm_timeout: float = 600.0
+    # The judge defaults to the answering model; point it elsewhere to grade with another.
+    judge_base_url: str = ""
+    judge_model: str = ""
+    answer_sources: int = 5
+    answer_max_chars: int = 9000  # source text budget; small local models are slow to read
+    answer_max_tokens: int = 400
+
     raw_dir: Path = Path("data/raw")
     reports_dir: Path = Path("evals/reports")
 
