@@ -73,6 +73,33 @@ def test_incremental_indexing_and_deletion(docs: Path, tmp_path: Path):
     assert LocalStore(store_dir).count(VERSION) == removed.total
 
 
+class CountingEmbedder(HashEmbedder):
+    def __init__(self) -> None:
+        super().__init__()
+        self.embedded = 0
+
+    def embed_documents(self, texts):
+        self.embedded += len(texts)
+        return super().embed_documents(texts)
+
+
+def test_new_version_reuses_unchanged_embeddings(docs: Path, tmp_path: Path):
+    store = LocalStore(tmp_path / "index")
+    first = index_chunks(build_chunks(docs, VERSION), HashEmbedder(), store, VERSION)
+
+    probe_doc = docs / f"{PROBES}.md"
+    probe_doc.write_text(probe_doc.read_text().replace("non-zero", "with a non-zero status"))
+    embedder = CountingEmbedder()
+    older = index_chunks(build_chunks(docs, "1.35"), embedder, store, "1.35")
+
+    assert older.added == first.added and older.reused == first.added - 1
+    assert embedder.embedded == 1  # only the edited section is embedded again
+    assert store.versions() == ["1.35", "1.36"]
+    assert store.count("1.35") == store.count(VERSION)
+    same = store.search(HashEmbedder().embed_query("liveness probe"), k=1, version="1.35")
+    assert same[0].chunk.version == "1.35"
+
+
 def test_embedder_change_is_rejected(docs: Path, tmp_path: Path):
     store_dir = tmp_path / "index"
     _index(docs, store_dir)
@@ -113,6 +140,14 @@ def test_postgres_store_roundtrip(docs: Path):
     try:
         stats = index_chunks(build_chunks(docs, VERSION), HashEmbedder(), store, VERSION)
         assert store.count(VERSION) == stats.added
+        assert store.versions() == [VERSION]
+        hashes = list(store.hashes(VERSION).values())[:3]
+        vectors = store.vectors_for_hashes(hashes + ["missing"])
+        assert set(vectors) == set(hashes) and vectors[hashes[0]].shape == (256,)
+
+        older = index_chunks(build_chunks(docs, "1.35"), HashEmbedder(), store, "1.35")
+        assert older.reused == older.added == stats.added
+        assert store.versions() == ["1.35", VERSION]
         hits = DenseRetriever(HashEmbedder(), store).retrieve(
             "TCP liveness probe container port", k=3, version=VERSION
         )

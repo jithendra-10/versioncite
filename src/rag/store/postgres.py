@@ -10,6 +10,7 @@ from pgvector.psycopg import register_vector
 
 from rag.models import Chunk, SearchHit
 from rag.store.base import EmbedderMismatchError
+from rag.versions import sort_versions
 
 _COLUMNS = "chunk_id, doc_id, version, title, section, anchor, url, text, content_hash"
 
@@ -48,6 +49,7 @@ class PostgresStore:
             "USING bm25 (chunk_id, search_text) WITH (key_field = 'chunk_id')"
         )
         self.conn.execute("CREATE INDEX IF NOT EXISTS chunks_version_idx ON chunks (version)")
+        self.conn.execute("CREATE INDEX IF NOT EXISTS chunks_hash_idx ON chunks (content_hash)")
         self.conn.execute(
             "CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw "
             "ON chunks USING hnsw (embedding vector_cosine_ops)"
@@ -110,6 +112,22 @@ class PostgresStore:
             "SELECT chunk_id, content_hash FROM chunks WHERE version = %s", (version,)
         ).fetchall()
         return dict(rows)
+
+    def vectors_for_hashes(self, content_hashes: Sequence[str]) -> dict[str, np.ndarray]:
+        if not content_hashes or not self._has_chunks_table():
+            return {}
+        rows = self.conn.execute(
+            "SELECT DISTINCT ON (content_hash) content_hash, embedding FROM chunks "
+            "WHERE content_hash = ANY(%s)",
+            (list(content_hashes),),
+        ).fetchall()
+        return {h: np.asarray(v, dtype=np.float32) for h, v in rows}
+
+    def versions(self) -> list[str]:
+        if not self._has_chunks_table():
+            return []
+        rows = self.conn.execute("SELECT DISTINCT version FROM chunks").fetchall()
+        return sort_versions(r[0] for r in rows)
 
     def search(self, query: np.ndarray, k: int, version: str | None = None) -> list[SearchHit]:
         q = np.asarray(query, dtype=np.float32)

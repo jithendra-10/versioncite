@@ -25,6 +25,13 @@ class VectorStore(Protocol):
     def hashes(self, version: str) -> dict[str, str]:
         """chunk_id -> content_hash for one version, used for incremental indexing."""
 
+    def vectors_for_hashes(self, content_hashes: Sequence[str]) -> dict[str, np.ndarray]:
+        """content_hash -> stored vector, from any version. Lets a new release reuse the
+        embeddings of every chunk whose embedded text did not change."""
+
+    def versions(self) -> list[str]:
+        """Indexed versions, oldest first."""
+
     def search(self, query: np.ndarray, k: int, version: str | None = None) -> list[SearchHit]:
         """Dense search: nearest chunks to a query embedding."""
 

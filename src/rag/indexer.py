@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+import numpy as np
 from pydantic import BaseModel
 
 from rag.embed import Embedder
@@ -17,6 +18,7 @@ class IndexStats(BaseModel):
     updated: int = 0
     deleted: int = 0
     unchanged: int = 0
+    reused: int = 0  # added or updated chunks whose vector came from another version
 
     @property
     def total(self) -> int:
@@ -36,6 +38,11 @@ def index_chunks(
 
     The store is flushed every ``flush_every`` batches, so an interrupted run
     resumes where it stopped: finished chunks come back as unchanged.
+
+    A chunk whose embedded text already exists in the store (usually the same section
+    in another release) reuses that vector instead of being embedded again. The
+    content hash covers exactly the embedded text, and the store is pinned to one
+    embedder, so the reused vector is the one the embedder would produce.
     """
     if any(c.version != version for c in chunks):
         raise ValueError(f"All chunks must belong to version {version}")
@@ -61,6 +68,16 @@ def index_chunks(
     if stale:
         store.delete(stale)
         stats.deleted = len(stale)
+
+    cached = store.vectors_for_hashes(sorted({c.content_hash for c in todo}))
+    if cached:
+        reuse = [c for c in todo if c.content_hash in cached]
+        for start in range(0, len(reuse), 1000):
+            batch = reuse[start : start + 1000]
+            store.upsert(batch, np.stack([cached[c.content_hash] for c in batch]))
+        stats.reused = len(reuse)
+        todo = [c for c in todo if c.content_hash not in cached]
+        store.flush()
 
     for n, start in enumerate(range(0, len(todo), batch_size), start=1):
         batch = todo[start : start + batch_size]
