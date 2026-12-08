@@ -17,6 +17,8 @@ dependencies = [
 [project.optional-dependencies]
 # Local embedding models (BGE-M3). Pulls in torch, so it is opt-in.
 embed = ["sentence-transformers>=3.0"]
+# The retrieval MCP server (rag.mcp_server), e.g. for the PR Security Auditor.
+mcp = ["mcp>=2.3"]
 
 [project.scripts]
 rag = "rag.cli:app"
