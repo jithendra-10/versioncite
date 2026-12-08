@@ -1,5 +1,5 @@
 """Command line: fetch-docs | index | query | ask | eval | eval-answers | rescore-answers |
-sweep-rerank | context-cost | stats."""
+sweep-rerank | context-cost | stats | fetch-cheatsheets | index-cheatsheets | serve-mcp."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ from rag.retrieval import (
     VersionAwareRetriever,
 )
 from rag.store import VectorStore, make_store
+from rag.versions import is_release
 
 app = typer.Typer(help="Production RAG over versioned Kubernetes docs.", no_args_is_help=True)
 
@@ -91,7 +92,9 @@ def build_retriever(
         name += "-rerank"
     if settings.version_aware if version_aware is None else version_aware:
         versions = store.versions()
-        if versions:
+        # Only numbered releases are picked from the question; a corpus label ("owasp")
+        # names a whole index, so there is nothing to choose between.
+        if versions and all(is_release(v) for v in versions):
             default = settings.default_version or None
             retriever = VersionAwareRetriever(retriever, versions, default)
             name += "-va"
@@ -146,6 +149,66 @@ def index(
         f"{stats.reused} vectors reused from other versions "
         f"({time.perf_counter() - started:.1f}s)"
     )
+
+
+@app.command("fetch-cheatsheets")
+def fetch_cheatsheets_cmd() -> None:
+    """Sparse-clone the OWASP Cheat Sheet Series (cheatsheets/ only, CC BY-SA 4.0)."""
+    from rag.ingest.owasp import fetch_cheatsheets, source_commit
+
+    dest = fetch_cheatsheets(get_settings().raw_dir)
+    typer.echo(f"Cheat sheets at {dest} (commit {source_commit(dest)[:12]})")
+
+
+@app.command("index-cheatsheets")
+def index_cheatsheets_cmd(
+    store_spec: Annotated[
+        str, typer.Option("--store", help="Its own index, apart from the Kubernetes releases")
+    ] = "local:data/index-owasp",
+) -> None:
+    """Chunk and index the OWASP cheat sheets under the version label `owasp`."""
+    from rag.ingest.owasp import VERSION, build_cheatsheet_chunks, source_commit
+
+    settings = get_settings()
+    checkout = settings.raw_dir / "owasp-cheatsheets"
+    if not checkout.exists():
+        raise typer.BadParameter(f"{checkout} not found. Run: rag fetch-cheatsheets")
+    started = time.perf_counter()
+    chunks = build_cheatsheet_chunks(checkout / "cheatsheets", settings.chunk_max_chars)
+    commit = source_commit(checkout)
+    typer.echo(
+        f"Chunked {len({c.doc_id for c in chunks})} cheat sheets into {len(chunks)} chunks "
+        f"(commit {commit[:12]})"
+    )
+    embedder = get_embedder(settings.embedder)
+    store = make_store(store_spec, settings.database_url)
+    try:
+
+        def progress(done: int, total: int) -> None:
+            elapsed = time.perf_counter() - started
+            typer.echo(f"  embedded {done}/{total} ({elapsed / 60:.1f} min)")
+
+        stats = index_chunks(chunks, embedder, store, VERSION, on_progress=progress)
+    finally:
+        store.close()
+    typer.echo(
+        f"Indexed {VERSION}: +{stats.added} added, ~{stats.updated} updated, "
+        f"-{stats.deleted} deleted, {stats.unchanged} unchanged "
+        f"({time.perf_counter() - started:.1f}s)"
+    )
+
+
+@app.command("serve-mcp")
+def serve_mcp_cmd(
+    store_spec: Annotated[str, typer.Option("--store", help="'postgres' or 'local:<dir>'")],
+    corpus: Annotated[str, typer.Option(help="What the index holds, told to the model")] = (
+        "the indexed documentation"
+    ),
+) -> None:
+    """Serve retrieval over MCP (stdio): one read-only tool, search_docs."""
+    from rag.mcp_server import main
+
+    main(["--store", store_spec, "--corpus", corpus])
 
 
 @app.command()

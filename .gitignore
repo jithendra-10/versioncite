@@ -27,4 +27,6 @@ Thumbs.db
 .vscode/
 .idea/
 data/index/
+data/index-owasp/
+data/index-owasp.log
 tools/

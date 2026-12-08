@@ -72,6 +72,8 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 - Apply permission and tenant filters **before** retrieval. Demo this with a "restricted docs" role.
 - Treat document text as untrusted. Test that instructions planted in a doc aren't followed. Sources reach the model inside `<source>` tags, and the system prompt says source text is documentation, not instructions (the planted-instruction test is still to do).
 
+- The MCP server has one tool and it only reads: `search_docs(query, k, version)`, query at most 500 characters, `k` clamped to 1–10, passages cut to 1,500 characters. Over stdio it gets only the environment its client passes; it needs no keys and makes no network calls once the embedding model is cached.
+
 ## Milestones
 
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
@@ -79,7 +81,7 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions. _Done._
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval done, first full run measured; Contextual Retrieval cost measured (85.7 h per release on this CPU, so not run yet); full judge calibration to go._
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
-6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
+6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it. _Done: `rag serve-mcp` (one read-only tool, `search_docs`) and a second corpus, the OWASP Cheat Sheet Series, in its own index; the PR Security Auditor starts it as its guidance server and measures retrieval on its benchmark (see its README)._
 
 ## Quickstart
 
@@ -118,6 +120,20 @@ With Ollama instead: `ollama pull qwen3:4b`, then `RAG_LLM_BASE_URL=http://local
 
 Supported doc releases: 1.33–1.36 (the `release-1.x` branches of kubernetes/website).
 
+**Retrieval over MCP** (M6, `src/rag/mcp_server.py`). Install the `mcp` extra, then serve any index over stdio:
+
+```powershell
+uv sync --extra embed --extra mcp
+uv run rag fetch-cheatsheets                   # sparse clone of OWASP/CheatSheetSeries (cheatsheets/ only)
+uv run rag index-cheatsheets                   # -> data/index-owasp, version label "owasp"
+uv run rag serve-mcp --store local:data/index-owasp --corpus "OWASP Cheat Sheet Series"
+uv run rag serve-mcp --store local:data/index --corpus "Kubernetes docs"   # version= picks a release
+```
+
+The tool returns numbered passages with title, section, document id and deep link, so a caller can cite them. The embedding model loads on the first search, not at start-up, so a client's handshake is not held up by it. Version-aware retrieval stays on for the Kubernetes index and is skipped for a corpus label such as `owasp`.
+
+The OWASP Cheat Sheet Series is © OWASP Foundation, licensed CC BY-SA 4.0 (cheatsheetseries.owasp.org). Only the index built from it lives here (`data/index-owasp/`, gitignored); passages keep their link back to the source page.
+
 ## Planned layout
 
 ```
@@ -125,6 +141,10 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 ```
 
 ## Results
+
+### OWASP Cheat Sheet corpus over MCP (M6)
+
+Second corpus, measured 2026-12-08: the OWASP Cheat Sheet Series at commit `560f4909c65f`, 143 sheets, 2,963 chunks, embedded with BGE-M3 into `local:data/index-owasp` in 44.9 min on this laptop's CPU (16 MB on disk). Served by `rag serve-mcp`, the server finishes its MCP handshake in 1.4 s, and 46 queries took 27.6 s including loading the model on the first one (0.60 s each on average). The PR Security Auditor measured it on its 46 labelled weaknesses with no model: hit@5 0.63, MRR 0.47 for the right cheat sheet (its README has the breakdown by weakness family).
 
 ### Answers, citations and abstention (M4)
 

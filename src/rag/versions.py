@@ -13,12 +13,19 @@ from collections.abc import Iterable
 _VERSION_RE = re.compile(r"(?<![\w.])v?(1\.\d{1,2})(?:\.\d+)?(?![\w.]*\d)")
 
 
-def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
+def is_release(version: str) -> bool:
+    """A numbered release ("1.36"), as opposed to a corpus label such as "owasp"."""
+    return re.fullmatch(r"\d+(\.\d+)*", version) is not None
+
+
+def version_key(version: str) -> tuple[int, tuple[int, ...], str]:
+    if is_release(version):
+        return (0, tuple(int(part) for part in version.split(".")), "")
+    return (1, (), version)
 
 
 def sort_versions(versions: Iterable[str]) -> list[str]:
-    """Oldest first, numerically: 1.9 < 1.10."""
+    """Oldest first, numerically: 1.9 < 1.10. Corpus labels ("owasp") sort after releases."""
     return sorted(set(versions), key=version_key)
 
 
