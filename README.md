@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M4 in progress**: a local 4B model (Qwen3-4B-Instruct, llama.cpp, CPU only) answers the 66-question golden set with numbered citations and abstention: abstain accuracy 0.985, key-fact accuracy 0.933, 0 invalid citations, ~38 s per question. Contextual Retrieval was costed on a sample (85.7 CPU hours per release, so not run yet), and full judge calibration is still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M4 in progress**: the 66-question golden set is answered with numbered citations and abstention by two models: Claude Haiku 5.5 through an OpenAI-compatible gateway (abstain accuracy 0.985, version-conflict correctness 15/16 by hand check, 2.7 s and ₹0.077 per question including the judge) and a local Qwen3-4B on CPU (same abstain and key-fact accuracy, 12/16 hand-checked faithful on version conflicts, ~38 s per question). Contextual Retrieval was costed on a sample (85.7 CPU hours per release, so not run yet), and the full ~50-answer judge calibration is still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -72,6 +72,8 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 - Apply permission and tenant filters **before** retrieval. Demo this with a "restricted docs" role.
 - Treat document text as untrusted. Test that instructions planted in a doc aren't followed. Sources reach the model inside `<source>` tags, and the system prompt says source text is documentation, not instructions (the planted-instruction test is still to do).
 
+- The MCP server has one tool and it only reads: `search_docs(query, k, version)`, query at most 500 characters, `k` clamped to 1–10, passages cut to 1,500 characters. Over stdio it gets only the environment its client passes; it needs no keys and makes no network calls once the embedding model is cached.
+
 ## Milestones
 
 1. **M1:** ingest one version, run dense-only search, write the first 50 golden questions, run the baseline eval. _Done._
@@ -79,7 +81,7 @@ Retrieval metrics are document-level. The rows above are on the 42 answerable qu
 3. **M3:** add multiple versions, version-aware retrieval and the version-conflict questions. _Done._
 4. **M4:** add Contextual Retrieval, citations, abstention and judge calibration. _Citations, abstention and the answer eval done, first full run measured; Contextual Retrieval cost measured (85.7 h per release on this CPU, so not run yet); full judge calibration to go._
 5. **M5:** CI eval gate, tracing, cost dashboard, `docker compose up`, demo video.
-6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it.
+6. **M6 (optional):** expose retrieval as an **MCP server** so the Multi-Agent Pipeline (PR Security Auditor) can call it. _Done: `rag serve-mcp` (one read-only tool, `search_docs`) and a second corpus, the OWASP Cheat Sheet Series, in its own index; the PR Security Auditor starts it as its guidance server and measures retrieval on its benchmark (see its README)._
 
 ## Quickstart
 
@@ -118,6 +120,20 @@ With Ollama instead: `ollama pull qwen3:4b`, then `RAG_LLM_BASE_URL=http://local
 
 Supported doc releases: 1.33–1.36 (the `release-1.x` branches of kubernetes/website).
 
+**Retrieval over MCP** (M6, `src/rag/mcp_server.py`). Install the `mcp` extra, then serve any index over stdio:
+
+```powershell
+uv sync --extra embed --extra mcp
+uv run rag fetch-cheatsheets                   # sparse clone of OWASP/CheatSheetSeries (cheatsheets/ only)
+uv run rag index-cheatsheets                   # -> data/index-owasp, version label "owasp"
+uv run rag serve-mcp --store local:data/index-owasp --corpus "OWASP Cheat Sheet Series"
+uv run rag serve-mcp --store local:data/index --corpus "Kubernetes docs"   # version= picks a release
+```
+
+The tool returns numbered passages with title, section, document id and deep link, so a caller can cite them. The embedding model loads on the first search, not at start-up, so a client's handshake is not held up by it. Version-aware retrieval stays on for the Kubernetes index and is skipped for a corpus label such as `owasp`.
+
+The OWASP Cheat Sheet Series is © OWASP Foundation, licensed CC BY-SA 4.0 (cheatsheetseries.owasp.org). Only the index built from it lives here (`data/index-owasp/`, gitignored); passages keep their link back to the source page.
+
 ## Planned layout
 
 ```
@@ -125,6 +141,10 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
 ```
 
 ## Results
+
+### OWASP Cheat Sheet corpus over MCP (M6)
+
+Second corpus, measured 2026-12-08: the OWASP Cheat Sheet Series at commit `560f4909c65f`, 143 sheets, 2,963 chunks, embedded with BGE-M3 into `local:data/index-owasp` in 44.9 min on this laptop's CPU (16 MB on disk). Served by `rag serve-mcp`, the server finishes its MCP handshake in 1.4 s, and 46 queries took 27.6 s including loading the model on the first one (0.60 s each on average). The PR Security Auditor measured it on its 46 labelled weaknesses with no model: hit@5 0.63, MRR 0.47 for the right cheat sheet (its README has the breakdown by weakness family).
 
 ### Answers, citations and abstention (M4)
 
@@ -155,6 +175,18 @@ ingest/    retrieval/    api/    ui/    evals/{golden,runs,reports}/    docker/ 
   - the judge prompt passed a missing reference answer as the word "none", and the 4B judge read it as "the right answer is none", failing 2 correct answers. Items without a reference now get a faithfulness-only prompt;
   - `key_match` refused a key after a dot, so `.spec.ttlSecondsAfterFinished` missed the key `ttlSecondsAfterFinished`. The dot rule now applies only to numeric keys, where it belongs ("6" is not in "1.6").
 - **Judge calibration (partial, 16 answers).** I hand-labelled all 16 version-conflict answers. On **correctness** the judge agrees with me 16/16. On **faithfulness** it agrees on 13/16: it passed `v05` (says alpha), `v07` (self-contradiction) and `v06` (adds "fully integrated and secure", which no source says). My faithfulness on that slice is 12/16 = 0.75 against the judge's 0.938. **So the judge's `faithful` numbers are too generous; read them as an upper bound** until a stronger judge and the ~50-answer calibration set exist.
+
+**Second run: Claude Haiku 5.5 through a hosted gateway.** Same retrieval, same 66 questions, same prompt; the model is `anthropic/claude-haiku-5.5` behind AICredits, an OpenAI-compatible gateway, so only `.env` changed (`RAG_LLM_BASE_URL`, `RAG_LLM_MODEL`, `RAG_LLM_API_KEY`). Haiku 5.5 is also the judge. Report: `evals/reports/20261209T050230Z-answers-hybrid-haiku-5.5.md`.
+
+| Model | abstain_acc | false_abstain | cited | invalid_cite | key_acc | version_conflict correct (hand-checked) | version_conflict faithful (hand-checked) | p50 / p95 per question | Cost per question |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-4B Q4_K_M, local CPU | 0.985 | 0.017 | 1.000 | 0.000 | 0.933 | 13/16 | 12/16 | 37.7 s / 56.4 s | $0 (local) |
+| Claude Haiku 5.5, gateway | 0.985 | 0.017 | 1.000 | 0.000 | 0.933 | **15/16** | **16/16** | **2.7 s / 4.7 s** | ₹0.077 (₹0.042 answer + ₹0.035 judge) |
+
+- **Cost is what the gateway billed,** read from `usage.cost` on every call and summed in the report: ₹5.08 for the whole run (₹2.74 answers, ₹2.34 judge). Per question: 2,420 prompt and 292 completion tokens. Completion includes Haiku's hidden reasoning, which is why `RAG_ANSWER_MAX_TOKENS` is 2,000 for this model: at 400, 4 of 66 answers came back empty with `finish_reason=length`.
+- **Where Haiku is better: version conflicts.** It answered `v05` and `v07` correctly, the two questions Qwen got wrong, and it never claimed more than its sources say. Its one miss, `v01`, is the opposite of Qwen's: every source said "beta since v1.33", and Haiku wouldn't say whether that still holds in 1.34, so it never stated the "still beta" the question asks for. Overcautious, not wrong.
+- **Where nothing changed:** `e13` (`--max-pods`) abstains with both models, which confirms it as a retrieval miss at chunk level, not a generation one. Exact-fact accuracy is 0.933 for both.
+- **Judge.** On the same 16 version-conflict answers, the Haiku judge agrees with my hand labels 16/16 on correctness and 16/16 on faithfulness. The local Qwen judge agreed 16/16 and 13/16. It also flagged one single-hop answer (`s08`) as unfaithful for calling requests "guaranteed", which is a strict but defensible call. One caveat: Haiku grades its own answers here. A Sonnet 5.5 judge was tried first and cost about ₹0.81 per verdict, against ₹0.04 for Haiku. That is ~₹47 for a full run, so it is kept for the calibration set rather than every run.
 
 ### Contextual Retrieval: what it would cost here (M4)
 

@@ -169,8 +169,8 @@ def render_markdown(report: EvalReport) -> str:
 def write_report(report: EvalReport, reports_dir: Path) -> tuple[Path, Path]:
     reports_dir.mkdir(parents=True, exist_ok=True)
     stamp = report.created_at.replace(":", "").replace("-", "")
-    base = reports_dir / f"{stamp}-{report.config}"
-    json_path, md_path = base.with_suffix(".json"), base.with_suffix(".md")
+    base = f"{stamp}-{report.config}"  # a config may contain dots
+    json_path, md_path = reports_dir / f"{base}.json", reports_dir / f"{base}.md"
     # Explicit LF so reports commit cleanly on Windows (repo enforces eol=lf).
     json_path.write_text(report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
     md_path.write_text(render_markdown(report), encoding="utf-8", newline="\n")

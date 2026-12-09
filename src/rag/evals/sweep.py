@@ -173,8 +173,8 @@ def render_sweep(report: SweepReport) -> str:
 def write_sweep(report: SweepReport, reports_dir: Path) -> tuple[Path, Path]:
     reports_dir.mkdir(parents=True, exist_ok=True)
     stamp = report.created_at.replace(":", "").replace("-", "")
-    base = reports_dir / f"{stamp}-rerank-sweep"
-    json_path, md_path = base.with_suffix(".json"), base.with_suffix(".md")
+    base = f"{stamp}-rerank-sweep"
+    json_path, md_path = reports_dir / f"{base}.json", reports_dir / f"{base}.md"
     json_path.write_text(json.dumps(report.model_dump(), indent=2), encoding="utf-8", newline="\n")
     md_path.write_text(render_sweep(report), encoding="utf-8", newline="\n")
     return json_path, md_path
