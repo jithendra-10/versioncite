@@ -4,17 +4,21 @@ import os
 import sys
 from pathlib import Path
 
-import anyio
 import pytest
-from mcp import Client, StdioServerParameters
-from mcp.client.stdio import get_default_environment
 
-from rag.embed import HashEmbedder
-from rag.indexer import index_chunks
-from rag.ingest.owasp import VERSION, build_cheatsheet_chunks, iter_cheatsheets
-from rag.mcp_server import build_server
-from rag.retrieval import BM25Retriever, DenseRetriever, HybridRetriever
-from rag.store.local import LocalStore
+# The server needs the optional 'mcp' extra (uv sync --extra mcp); skip, don't fail, without it.
+anyio = pytest.importorskip("anyio")
+pytest.importorskip("mcp")
+
+from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp.client.stdio import get_default_environment  # noqa: E402
+
+from rag.embed import HashEmbedder  # noqa: E402
+from rag.indexer import index_chunks  # noqa: E402
+from rag.ingest.owasp import VERSION, build_cheatsheet_chunks, iter_cheatsheets  # noqa: E402
+from rag.mcp_server import build_server  # noqa: E402
+from rag.retrieval import BM25Retriever, DenseRetriever, HybridRetriever  # noqa: E402
+from rag.store.local import LocalStore  # noqa: E402
 
 SHEETS = {
     "SQL_Injection_Prevention_Cheat_Sheet.md": (
