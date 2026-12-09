@@ -36,7 +36,9 @@ from rag.retrieval import (
 from rag.store import VectorStore, make_store
 from rag.versions import is_release
 
-app = typer.Typer(help="VersionCite: release-aware, cited answers over versioned docs.", no_args_is_help=True)
+app = typer.Typer(
+    help="VersionCite: release-aware, cited answers over versioned docs.", no_args_is_help=True
+)
 
 VersionOpt = Annotated[str, typer.Option("--version", "-v", help="Docs release, e.g. 1.36")]
 RetrieverOpt = Annotated[
