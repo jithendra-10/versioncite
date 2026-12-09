@@ -1,4 +1,4 @@
-# VersionCite
+# VersionCite: A Version-Aware RAG Assistant for Technical Documentation
 
 **A release-aware documentation assistant: it answers from the right version of the docs, cites every claim, and says so when the docs don't cover the question.** Built and measured on four releases of the Kubernetes docs (1.33–1.36).
 
