@@ -1,6 +1,6 @@
 # Production RAG: Versioned Docs Assistant
 
-> Status: **M4 in progress**: a local 4B model (Qwen3-4B-Instruct, llama.cpp, CPU only) answers the 66-question golden set with numbered citations and abstention: abstain accuracy 0.985, key-fact accuracy 0.933, 0 invalid citations, ~38 s per question. Contextual Retrieval was costed on a sample (85.7 CPU hours per release, so not run yet), and full judge calibration is still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
+> Status: **M4 in progress**: the 66-question golden set is answered with numbered citations and abstention by two models: Claude Haiku 5.5 through an OpenAI-compatible gateway (abstain accuracy 0.985, version-conflict correctness 15/16 by hand check, 2.7 s and ₹0.077 per question including the judge) and a local Qwen3-4B on CPU (same abstain and key-fact accuracy, 12/16 hand-checked faithful on version conflicts, ~38 s per question). Contextual Retrieval was costed on a sample (85.7 CPU hours per release, so not run yet), and the full ~50-answer judge calibration is still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 
 ## What it is
 
@@ -175,6 +175,18 @@ Second corpus, measured 2026-12-08: the OWASP Cheat Sheet Series at commit `560f
   - the judge prompt passed a missing reference answer as the word "none", and the 4B judge read it as "the right answer is none", failing 2 correct answers. Items without a reference now get a faithfulness-only prompt;
   - `key_match` refused a key after a dot, so `.spec.ttlSecondsAfterFinished` missed the key `ttlSecondsAfterFinished`. The dot rule now applies only to numeric keys, where it belongs ("6" is not in "1.6").
 - **Judge calibration (partial, 16 answers).** I hand-labelled all 16 version-conflict answers. On **correctness** the judge agrees with me 16/16. On **faithfulness** it agrees on 13/16: it passed `v05` (says alpha), `v07` (self-contradiction) and `v06` (adds "fully integrated and secure", which no source says). My faithfulness on that slice is 12/16 = 0.75 against the judge's 0.938. **So the judge's `faithful` numbers are too generous; read them as an upper bound** until a stronger judge and the ~50-answer calibration set exist.
+
+**Second run: Claude Haiku 5.5 through a hosted gateway.** Same retrieval, same 66 questions, same prompt; the model is `anthropic/claude-haiku-5.5` behind AICredits, an OpenAI-compatible gateway, so only `.env` changed (`RAG_LLM_BASE_URL`, `RAG_LLM_MODEL`, `RAG_LLM_API_KEY`). Haiku 5.5 is also the judge. Report: `evals/reports/20261209T050230Z-answers-hybrid-haiku-5.5.md`.
+
+| Model | abstain_acc | false_abstain | cited | invalid_cite | key_acc | version_conflict correct (hand-checked) | version_conflict faithful (hand-checked) | p50 / p95 per question | Cost per question |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-4B Q4_K_M, local CPU | 0.985 | 0.017 | 1.000 | 0.000 | 0.933 | 13/16 | 12/16 | 37.7 s / 56.4 s | $0 (local) |
+| Claude Haiku 5.5, gateway | 0.985 | 0.017 | 1.000 | 0.000 | 0.933 | **15/16** | **16/16** | **2.7 s / 4.7 s** | ₹0.077 (₹0.042 answer + ₹0.035 judge) |
+
+- **Cost is what the gateway billed,** read from `usage.cost` on every call and summed in the report: ₹5.08 for the whole run (₹2.74 answers, ₹2.34 judge). Per question: 2,420 prompt and 292 completion tokens. Completion includes Haiku's hidden reasoning, which is why `RAG_ANSWER_MAX_TOKENS` is 2,000 for this model: at 400, 4 of 66 answers came back empty with `finish_reason=length`.
+- **Where Haiku is better: version conflicts.** It answered `v05` and `v07` correctly, the two questions Qwen got wrong, and it never claimed more than its sources say. Its one miss, `v01`, is the opposite of Qwen's: every source said "beta since v1.33", and Haiku wouldn't say whether that still holds in 1.34, so it never stated the "still beta" the question asks for. Overcautious, not wrong.
+- **Where nothing changed:** `e13` (`--max-pods`) abstains with both models, which confirms it as a retrieval miss at chunk level, not a generation one. Exact-fact accuracy is 0.933 for both.
+- **Judge.** On the same 16 version-conflict answers, the Haiku judge agrees with my hand labels 16/16 on correctness and 16/16 on faithfulness. The local Qwen judge agreed 16/16 and 13/16. It also flagged one single-hop answer (`s08`) as unfaithful for calling requests "guaranteed", which is a strict but defensible call. One caveat: Haiku grades its own answers here. A Sonnet 5.5 judge was tried first and cost about ₹0.81 per verdict, against ₹0.04 for Haiku. That is ~₹47 for a full run, so it is kept for the calibration set rather than every run.
 
 ### Contextual Retrieval: what it would cost here (M4)
 
