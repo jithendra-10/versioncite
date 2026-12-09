@@ -38,3 +38,17 @@ def detect_versions(query: str, known: Iterable[str]) -> list[str]:
         if version in known_set and version not in found:
             found.append(version)
     return found
+
+
+def unindexed_versions(query: str, known: Iterable[str]) -> list[str]:
+    """Releases the question names that are not indexed ("in 1.20" with 1.33-1.36 indexed).
+
+    Only when the question names no indexed release at all: "1.20 vs 1.36" still has
+    something to answer from. Lets a UI say "1.20 isn't indexed" instead of answering
+    from the default release or abstaining with no reason.
+    """
+    known_set = set(known)
+    named = list(dict.fromkeys(m.group(1) for m in _VERSION_RE.finditer(query)))
+    if any(v in known_set for v in named):
+        return []
+    return [v for v in named if v not in known_set]

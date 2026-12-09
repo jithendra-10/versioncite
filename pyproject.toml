@@ -19,12 +19,23 @@ dependencies = [
 embed = ["sentence-transformers>=3.0"]
 # The retrieval MCP server (rag.mcp_server), e.g. for the PR Security Auditor.
 mcp = ["mcp>=2.3"]
+# The web app (rag serve): FastAPI, uploads, PDF text extraction.
+api = [
+    "fastapi>=0.115",
+    "pypdf>=5.0",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.30",
+]
 
 [project.scripts]
 rag = "rag.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
 
 [build-system]
 requires = ["hatchling"]
