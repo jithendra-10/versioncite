@@ -433,6 +433,7 @@ def eval_answers(
             judge=make_llm(settings, judge=True) if judge else None,
             version_mode="oracle" if version_mode == "oracle" else "query",
             on_progress=typer.echo,
+            judge_max_tokens=settings.judge_max_tokens,
         )
     finally:
         store.close()

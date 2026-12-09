@@ -59,6 +59,7 @@ class Verdict(BaseModel):
     correct: bool | None = None
     reason: str = ""
     raw: str = ""
+    cost: float = 0.0
 
 
 JUDGE_PROMPT = """You grade an answer to a question about Kubernetes.
@@ -111,17 +112,18 @@ def parse_verdict(raw: str) -> Verdict:
     return Verdict(raw=raw[:1000])  # unparseable: counted as "no verdict", never as a pass
 
 
-def judge_answer(judge: LLM, item: GoldenItem, answer: Answer) -> Verdict:
+def judge_answer(judge: LLM, item: GoldenItem, answer: Answer, max_tokens: int = 1000) -> Verdict:
     fields = {"sources": answer.context or "(none)", "question": item.question}
     if item.reference_answer:
         prompt = JUDGE_PROMPT.format(reference=item.reference_answer, answer=answer.text, **fields)
     else:
         prompt = JUDGE_PROMPT_NO_REFERENCE.format(answer=answer.text, **fields)
     try:
-        response = judge.chat([{"role": "user", "content": prompt}], max_tokens=200)
+        response = judge.chat([{"role": "user", "content": prompt}], max_tokens=max_tokens)
     except LLMError as exc:
         return Verdict(raw=f"judge error: {exc}"[:1000])
     verdict = parse_verdict(response.text)
+    verdict.cost = response.cost
     if not item.reference_answer:
         verdict.correct = None  # nothing to grade correctness against
     return verdict
@@ -144,6 +146,8 @@ class AnswerItemResult(BaseModel):
     latency_ms: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    truncated: bool = False
+    cost: float = 0.0  # answer + judge, as reported by the server(s)
 
 
 class AnswerReport(BaseModel):
@@ -158,6 +162,7 @@ class AnswerReport(BaseModel):
     overall: dict[str, float | None]
     by_type: dict[str, dict[str, float | None]]
     latency_ms: dict[str, float]
+    cost: dict[str, float] = {}  # server-reported: total, per question, answers, judge
     items: list[AnswerItemResult]
 
 
@@ -209,6 +214,7 @@ def run_answer_eval(
     judge: LLM | None = None,
     version_mode: Literal["oracle", "query"] = "query",
     on_progress: Callable[[str], None] | None = None,
+    judge_max_tokens: int = 1000,
 ) -> AnswerReport:
     results: list[AnswerItemResult] = []
     latencies: list[float] = []
@@ -260,9 +266,12 @@ def run_answer_eval(
             latency_ms=round(latency, 1),
             prompt_tokens=answer.prompt_tokens,
             completion_tokens=answer.completion_tokens,
+            truncated=answer.truncated,
+            cost=answer.cost,
         )
         if judge is not None and not answer.abstained and not result.should_abstain:
-            result.verdict = judge_answer(judge, item, answer)
+            result.verdict = judge_answer(judge, item, answer, judge_max_tokens)
+            result.cost += result.verdict.cost
         results.append(result)
         if on_progress:
             on_progress(f"[{n}/{len(items)}] {item.id}: {latency / 1000:.1f}s")
@@ -280,9 +289,21 @@ def run_answer_eval(
             "p50": round(percentile(latencies, 50), 1),
             "p95": round(percentile(latencies, 95), 1),
         },
+        cost=_costs(results),
         items=results,
         **_summaries(results),
     )
+
+
+def _costs(results: list[AnswerItemResult]) -> dict[str, float]:
+    total = sum(r.cost for r in results)
+    judge = sum(r.verdict.cost for r in results if r.verdict)
+    return {
+        "total": round(total, 4),
+        "answers": round(total - judge, 4),
+        "judge": round(judge, 4),
+        "per_question": round(total / len(results), 4) if results else 0.0,
+    }
 
 
 def _summaries(results: list[AnswerItemResult]) -> dict:
@@ -335,6 +356,15 @@ def render_answer_report(report: AnswerReport) -> str:
         f"- Golden set: `{report.golden_file}` ({report.n_items} items)",
         f"- Run at: {report.created_at}, version mode `{report.version_mode}`",
         f"- Latency per question (retrieve + generate): p50 {p50:.1f} s, p95 {p95:.1f} s",
+        *(
+            [
+                f"- Cost reported by the server: {report.cost['total']:.2f} in total "
+                f"(answers {report.cost['answers']:.2f}, judge {report.cost['judge']:.2f}), "
+                f"{report.cost['per_question']:.3f} per question"
+            ]
+            if report.cost.get("total")
+            else []
+        ),
         "",
         "| Slice | n | " + " | ".join(ANSWER_METRICS) + " |",
         "|---|---|" + "---|" * len(ANSWER_METRICS),
@@ -358,6 +388,8 @@ def render_answer_report(report: AnswerReport) -> str:
             why.append("abstained" if r.abstained else "answered an unanswerable question")
         if r.key_match is False:
             why.append("missing answer key")
+        if r.truncated:
+            why.append("answer cut off by the output budget")
         if r.invalid_citations:
             why.append(f"invalid citations {r.invalid_citations}")
         if r.verdict and r.verdict.faithful is False:
@@ -373,8 +405,8 @@ def render_answer_report(report: AnswerReport) -> str:
 def write_answer_report(report: AnswerReport, reports_dir: Path) -> tuple[Path, Path]:
     reports_dir.mkdir(parents=True, exist_ok=True)
     stamp = report.created_at.replace(":", "").replace("-", "")
-    base = reports_dir / f"{stamp}-answers-{report.config}"
-    json_path, md_path = base.with_suffix(".json"), base.with_suffix(".md")
+    base = f"{stamp}-answers-{report.config}"  # a config may contain dots ("haiku-5.5")
+    json_path, md_path = reports_dir / f"{base}.json", reports_dir / f"{base}.md"
     json_path.write_text(report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
     md_path.write_text(render_answer_report(report), encoding="utf-8", newline="\n")
     return json_path, md_path

@@ -59,6 +59,8 @@ class Answer(BaseModel):
     llm: str
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cost: float = 0.0  # server-reported, in its billing currency; 0 when not reported
+    truncated: bool = False  # the output budget ran out mid-answer
     retrieval_ms: float = 0.0
     generation_ms: float = 0.0
     # The source text the model saw; kept for the judge, left out of saved reports.
@@ -182,6 +184,8 @@ class Answerer:
             llm=self.llm.name,
             prompt_tokens=response.prompt_tokens,
             completion_tokens=response.completion_tokens,
+            cost=response.cost,
+            truncated=response.finish_reason == "length",
             retrieval_ms=round(retrieval_ms, 1),
             generation_ms=round(generation_ms, 1),
             context=source_text,
