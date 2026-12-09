@@ -149,6 +149,8 @@ def test_answer_eval_scores_abstention_keys_citations_and_judge(store: LocalStor
     assert all(r.verdict is None for r in report.items if r.should_abstain)
     md = render_answer_report(report)
     assert "| **overall** |" in md and "## Problems" in md
+    dotted = write_answer_report(report.model_copy(update={"config": "m-5.5"}), tmp_path)
+    assert [p.name.split("answers-")[1] for p in dotted] == ["m-5.5.json", "m-5.5.md"]
     json_path, md_path = write_answer_report(report, tmp_path)
     assert json_path.name.endswith("answers-t.json") and b"\r\n" not in md_path.read_bytes()
     assert '"context"' not in json_path.read_text(encoding="utf-8")
@@ -177,14 +179,22 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802 - http.server API
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         _Handler.seen.append({"path": self.path, "auth": self.headers.get("Authorization"), **body})
+        if body["model"] == "thinker":  # spent the whole budget reasoning
+            reply = {"choices": [{"finish_reason": "length", "message": {"content": ""}}]}
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(reply).encode())
+            return
         if body["model"] == "broken":
             self.send_response(500)
             self.end_headers()
             self.wfile.write(b"model crashed")
             return
         reply = {
-            "choices": [{"message": {"content": "<think>x</think> ready"}}],
-            "usage": {"prompt_tokens": 12, "completion_tokens": 1},
+            "choices": [
+                {"finish_reason": "stop", "message": {"content": "<think>x</think> ready"}}
+            ],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 1, "cost": 0.25},
         }
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -203,10 +213,14 @@ def test_openai_compatible_client_against_a_stub_server():
         llm = OpenAICompatibleLLM(base + "/", "local-model", api_key="test-key", timeout=10)
         reply = llm.chat([{"role": "user", "content": "hi"}], max_tokens=5)
         assert reply.text == "ready" and reply.prompt_tokens == 12 and reply.latency_ms > 0
+        assert reply.cost == 0.25 and reply.finish_reason == "stop"
         sent = _Handler.seen[-1]
         assert sent["path"] == "/v1/chat/completions" and sent["auth"] == "Bearer test-key"
         assert sent["max_tokens"] == 5 and sent["temperature"] == 0.0 and not sent["stream"]
 
+        hi = [{"role": "user", "content": "x"}]
+        with pytest.raises(LLMError, match="without an answer"):
+            OpenAICompatibleLLM(base, "thinker", timeout=10).chat(hi)
         with pytest.raises(LLMError, match="HTTP 500: model crashed"):
             OpenAICompatibleLLM(base, "broken", timeout=10).chat([{"role": "user", "content": "x"}])
     finally:

@@ -33,6 +33,8 @@ class LLMResponse(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cached_tokens: int = 0  # prompt tokens the server reused from its prefix cache
+    cost: float = 0.0  # as reported by the server (usage.cost), in its billing currency
+    finish_reason: str = ""  # "length" means the output budget ran out
     latency_ms: float = 0.0
 
 
@@ -87,17 +89,36 @@ class OpenAICompatibleLLM:
             raise LLMError(f"Cannot reach {self.name}: {exc}") from exc
         latency = (time.perf_counter() - start) * 1000
         try:
-            text = payload["choices"][0]["message"]["content"] or ""
+            choice = payload["choices"][0]
         except (KeyError, IndexError, TypeError) as exc:
-            raise LLMError(f"{self.name} returned no message: {str(payload)[:300]}") from exc
+            raise LLMError(f"{self.name} returned no choices: {str(payload)[:300]}") from exc
+        finish_reason = str(choice.get("finish_reason") or "")
+        text = (choice.get("message") or {}).get("content") or ""
+        if not text.strip() and finish_reason == "length":
+            # Reasoning models can spend the whole budget before writing anything.
+            raise LLMError(
+                f"{self.name} used all {max_tokens} output tokens without an answer "
+                "(finish_reason=length); raise the max_tokens budget"
+            )
+        if "message" not in choice:
+            raise LLMError(f"{self.name} returned no message: {str(payload)[:300]}")
         usage = payload.get("usage") or {}
         return LLMResponse(
             text=_THINK_RE.sub("", text).strip(),
             prompt_tokens=int(usage.get("prompt_tokens") or 0),
             completion_tokens=int(usage.get("completion_tokens") or 0),
             cached_tokens=_cached_tokens(payload),
+            cost=_float(usage.get("cost")),
+            finish_reason=finish_reason,
             latency_ms=round(latency, 1),
         )
+
+
+def _float(value: object) -> float:
+    try:
+        return float(value or 0)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _cached_tokens(payload: dict) -> int:

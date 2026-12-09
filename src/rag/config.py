@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # The judge defaults to the answering model; point it elsewhere to grade with another.
     judge_base_url: str = ""
     judge_model: str = ""
+    # Output budgets include hidden reasoning on models that think before answering.
+    judge_max_tokens: int = 1000
     answer_sources: int = 5
     answer_max_chars: int = 9000  # source text budget; small local models are slow to read
     answer_max_tokens: int = 400
