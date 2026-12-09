@@ -499,6 +499,24 @@ def context_cost(
 
 
 @app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Interface to bind; keep 127.0.0.1 locally")] = (
+        "127.0.0.1"
+    ),
+    port: Annotated[int, typer.Option(help="Port")] = 8000,
+) -> None:
+    """Run the web app: ask the docs, or upload versioned documents and ask those."""
+    try:
+        import uvicorn
+
+        from rag.api import app_from_settings
+    except ImportError as exc:
+        raise typer.BadParameter("The web app needs the api extra: uv sync --extra api") from exc
+    typer.echo(f"VersionCite on http://{host}:{port}")
+    uvicorn.run(app_from_settings(), host=host, port=port, log_level="info")
+
+
+@app.command()
 def stats(version: Annotated[str | None, typer.Option("--version", "-v")] = None) -> None:
     """Count indexed chunks."""
     settings = get_settings()
