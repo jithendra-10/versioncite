@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 import time
 import urllib.error
 import urllib.request
@@ -53,7 +54,9 @@ class OpenAICompatibleLLM:
         model: str,
         api_key: str | None = None,
         timeout: float = 600.0,
+        connect_retries: int = 3,
     ) -> None:
+        self.connect_retries = connect_retries
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
@@ -78,15 +81,20 @@ class OpenAICompatibleLLM:
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions", data=body, headers=headers, method="POST"
         )
-        start = time.perf_counter()
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
-            raise LLMError(f"{self.name} returned HTTP {exc.code}: {detail}") from exc
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-            raise LLMError(f"Cannot reach {self.name}: {exc}") from exc
+        for attempt in range(self.connect_retries + 1):
+            start = time.perf_counter()
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="replace")[:500]
+                raise LLMError(f"{self.name} returned HTTP {exc.code}: {detail}") from exc
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                if attempt < self.connect_retries and _never_sent(exc):
+                    time.sleep(0.5 * 2**attempt)  # 0.5, 1, 2 s: rides out a brief DNS drop
+                    continue
+                raise LLMError(f"Cannot reach {self.name}: {exc}") from exc
         latency = (time.perf_counter() - start) * 1000
         try:
             choice = payload["choices"][0]
@@ -112,6 +120,13 @@ class OpenAICompatibleLLM:
             finish_reason=finish_reason,
             latency_ms=round(latency, 1),
         )
+
+
+def _never_sent(exc: BaseException) -> bool:
+    """True when the request cannot have reached the server (DNS failure, connection
+    refused), so retrying cannot bill or answer twice. Timeouts are not retried."""
+    reason = getattr(exc, "reason", exc)
+    return isinstance(reason, (socket.gaierror, ConnectionRefusedError))
 
 
 def _float(value: object) -> float:
