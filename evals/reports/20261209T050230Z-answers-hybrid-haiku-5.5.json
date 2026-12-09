@@ -1,0 +1,2076 @@
+{
+  "config": "hybrid-haiku-5.5",
+  "llm": "anthropic/claude-haiku-5.5 @ https://api.aicredits.in/v1",
+  "judge": "anthropic/claude-haiku-5.5 @ https://api.aicredits.in/v1",
+  "retriever": "version-aware[default 1.36](rrf(dense[BAAI/bge-m3], bm25))",
+  "golden_file": "evals/golden/k8s.jsonl",
+  "created_at": "2026-12-09T05:02:30Z",
+  "version_mode": "query",
+  "n_items": 66,
+  "overall": {
+    "error_rate": 0.0,
+    "abstain_acc": 0.985,
+    "abstain_recall": 1.0,
+    "false_abstain": 0.017,
+    "cited": 1.0,
+    "invalid_cite": 0.0,
+    "cite_precision": 0.639,
+    "key_acc": 0.933,
+    "faithful": 0.982,
+    "correct": 0.967
+  },
+  "by_type": {
+    "exact_string": {
+      "error_rate": 0.0,
+      "abstain_acc": 0.929,
+      "abstain_recall": null,
+      "false_abstain": 0.071,
+      "cited": 1.0,
+      "invalid_cite": 0.0,
+      "cite_precision": 0.706,
+      "key_acc": 0.929,
+      "faithful": 1.0,
+      "correct": 1.0
+    },
+    "multi_hop": {
+      "error_rate": 0.0,
+      "abstain_acc": 1.0,
+      "abstain_recall": null,
+      "false_abstain": 0.0,
+      "cited": 1.0,
+      "invalid_cite": 0.0,
+      "cite_precision": 0.611,
+      "key_acc": null,
+      "faithful": 1.0,
+      "correct": null
+    },
+    "single_hop": {
+      "error_rate": 0.0,
+      "abstain_acc": 1.0,
+      "abstain_recall": null,
+      "false_abstain": 0.0,
+      "cited": 1.0,
+      "invalid_cite": 0.0,
+      "cite_precision": 0.526,
+      "key_acc": 1.0,
+      "faithful": 0.95,
+      "correct": 1.0
+    },
+    "unanswerable": {
+      "error_rate": 0.0,
+      "abstain_acc": 1.0,
+      "abstain_recall": 1.0,
+      "false_abstain": null,
+      "cited": null,
+      "invalid_cite": null,
+      "cite_precision": null,
+      "key_acc": null,
+      "faithful": null,
+      "correct": null
+    },
+    "version_conflict": {
+      "error_rate": 0.0,
+      "abstain_acc": 1.0,
+      "abstain_recall": null,
+      "false_abstain": 0.0,
+      "cited": 1.0,
+      "invalid_cite": 0.0,
+      "cite_precision": 0.743,
+      "key_acc": null,
+      "faithful": 1.0,
+      "correct": 0.938
+    }
+  },
+  "latency_ms": {
+    "p50": 2733.1,
+    "p95": 4666.5
+  },
+  "cost": {
+    "total": 5.0788,
+    "answers": 2.7416,
+    "judge": 2.3372,
+    "per_question": 0.077
+  },
+  "items": [
+    {
+      "id": "k8s-s01",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "My pod keeps restarting and kubectl shows CrashLoopBackOff. What does that mean and how long does it wait between restarts?",
+      "answer": "The sources are from Kubernetes 1.36. CrashLoopBackOff means a container is in a crash loop, failing and restarting repeatedly, and Kubernetes is applying its exponential backoff delay [1]. By default, the delay starts at 10s, doubles with each restart, and is capped at 300s (5 minutes) [2]. The backoff resets if a container runs successfully for a certain duration, such as 10 minutes [1]. A node's kubelet configuration can change the maximum delay, but only when the `KubeletCrashLoopBackOffMax` feature gate is enabled [2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/pods/pod-lifecycle"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/pod-lifecycle"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim (CrashLoopBackOff meaning, 10s start doubling to a 300s default cap, reset after a successful run, and per-node max configurable under the feature gate) is supported by the cited sources.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim (CrashLoopBackOff meaning, 10s start doubling to a 300s default cap, reset after a successful run, and per-node max configurable under the feature gate) is supported by the cited sources.\"}",
+        "cost": 0.053947378983960015
+      },
+      "error": null,
+      "latency_ms": 5595.2,
+      "prompt_tokens": 2697,
+      "completion_tokens": 469,
+      "truncated": false,
+      "cost": 0.10791616565799303
+    },
+    {
+      "id": "k8s-s02",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I go back to the previous version of a Deployment after a bad release?",
+      "answer": "This is Kubernetes release 1.36 per the sources. Run `kubectl rollout undo deployment/nginx-deployment` to roll back to the previous revision [1][3]. To target a specific revision instead, add `--to-revision=<n>`, for example `--to-revision=2` [1]. Check the result with `kubectl rollout status deployment/nginx-deployment` or `kubectl get deployment nginx-deployment` [1][5]. Note that rollback requires the revision history, which is kept in the ReplicaSets and defaults to 10; setting `.spec.revisionHistoryLimit` to `0` disables rollback [5].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/deployment",
+        "tasks/run-application/update-deployment-rolling"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/deployment"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim (release 1.36, the rollout undo command and --to-revision flag, the status checks, and the revision history default of 10 with revisionHistoryLimit 0 disabling rollback) is supported by the cited sources.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim (release 1.36, the rollout undo command and --to-revision flag, the status checks, and the revision history default of 10 with revisionHistoryLimit 0 disabling rollback) is supported by the cited sources.\"}",
+        "cost": 0.02971387382132401
+      },
+      "error": null,
+      "latency_ms": 2863.6,
+      "prompt_tokens": 1269,
+      "completion_tokens": 308,
+      "truncated": false,
+      "cost": 0.059780974528852525
+    },
+    {
+      "id": "k8s-s03",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I keep a pod on nodes that have an SSD disk?",
+      "answer": "The sources are from Kubernetes release 1.36. Label the SSD nodes with `kubectl label nodes example-node-1 example-node-2 ssd=true` [1]. Then use a `nodeSelector` in the pod or DaemonSet spec so it runs only on nodes with that label [2][4]. Pod placement can be constrained with `nodeSelector` [5].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/manage-daemon/pods-some-nodes",
+        "tasks/configure-pod-container/assign-pods-nodes",
+        "concepts/scheduling-eviction/assign-pod-node"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/assign-pod-node",
+        "tasks/configure-pod-container/assign-pods-nodes",
+        "tasks/configure-pod-container/assign-pods-nodes-using-node-affinity"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim is supported: the labeling command and ssd=true label come from source 1, nodeSelector use for DaemonSets from source 2, pod nodeSelector from source 4, and nodeSelector as a placement method from source 5, with the 1.36 release stated in the sources.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim is supported: the labeling command and ssd=true label come from source 1, nodeSelector use for DaemonSets from source 2, pod nodeSelector from source 4, and nodeSelector as a placement method from source 5, with the 1.36 release stated in the sources.\"}",
+        "cost": 0.03625392313862551
+      },
+      "error": null,
+      "latency_ms": 2461.9,
+      "prompt_tokens": 1438,
+      "completion_tokens": 295,
+      "truncated": false,
+      "cost": 0.06743422372995
+    },
+    {
+      "id": "k8s-s04",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "What happens to running pods when a node starts running low on memory?",
+      "answer": "The sources don't describe node-wide low-memory handling for all pods. They say that if a `node-local-dns` Pod tries to use more memory than is available, whether from total system resources or a configured resource limit, the operating system may shut down that Pod's container (OOMKilled) [1]. The DaemonSet should then restart the container [1]. This is from the Kubernetes 1.36 documentation [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/administer-cluster/nodelocaldns"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every factual claim (node-local-dns OOMKill when memory is exceeded, the DaemonSet restarting the container, and the 1.36 release) is supported by Source 1, and the answer correctly notes that the sources don't cover node-wide handling for all pods.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every factual claim (node-local-dns OOMKill when memory is exceeded, the DaemonSet restarting the container, and the 1.36 release) is supported by Source 1, and the answer correctly notes that the sources don't cover node-wide handling for all pods.\"}",
+        "cost": 0.04353253776344551
+      },
+      "error": null,
+      "latency_ms": 3411.0,
+      "prompt_tokens": 2577,
+      "completion_tokens": 454,
+      "truncated": false,
+      "cost": 0.09541407465536103
+    },
+    {
+      "id": "k8s-s05",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "Which workload type gives each replica a stable network name and its own persistent volume?",
+      "answer": "The workload type is a **StatefulSet**. It provides stable, unique network identifiers and stable, persistent storage [1]. Each Pod is matched with a PersistentVolume [3], and each Pod keeps a sticky identity [5]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/statefulset",
+        "concepts/workloads"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/statefulset"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim is supported: StatefulSet provides stable network identifiers and persistent storage (1), matches each Pod with a PersistentVolume (3), maintains sticky identity (5), and all sources are release 1.36.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim is supported: StatefulSet provides stable network identifiers and persistent storage (1), matches each Pod with a PersistentVolume (3), maintains sticky identity (5), and all sources are release 1.36.\"}",
+        "cost": 0.03424160027176351
+      },
+      "error": null,
+      "latency_ms": 2720.1,
+      "prompt_tokens": 1952,
+      "completion_tokens": 303,
+      "truncated": false,
+      "cost": 0.07135183101330902
+    },
+    {
+      "id": "k8s-s06",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I run a batch task every night at a fixed time?",
+      "answer": "For a recurring batch task, the sources point to a CronJob, which creates a Job approximately once per execution time of its schedule [3]. The sources don't show a nightly schedule value; their example runs every minute with `*/1 * * * *` [1]. The sources also say scheduling is approximate, so the Jobs should be idempotent [3]. These answers are from Kubernetes 1.36 docs [1][3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/cron-jobs",
+        "tasks/job/automated-tasks-with-cron-jobs"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/cron-jobs",
+        "tasks/job/automated-tasks-with-cron-jobs"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Each claim is supported: CronJobs create Jobs approximately once per schedule, Jobs should be idempotent, the example uses */1 * * * * rather than a nightly time, and the sources are release 1.36.",
+        "raw": "{\"faithful\": true, \"reason\": \"Each claim is supported: CronJobs create Jobs approximately once per schedule, Jobs should be idempotent, the example uses */1 * * * * rather than a nightly time, and the sources are release 1.36.\"}",
+        "cost": 0.05381893284352201
+      },
+      "error": null,
+      "latency_ms": 4242.2,
+      "prompt_tokens": 3524,
+      "completion_tokens": 582,
+      "truncated": false,
+      "cost": 0.12268747180836304
+    },
+    {
+      "id": "k8s-s07",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How does the horizontal autoscaler decide how many replicas to run?",
+      "answer": "The HPA controller sets the replica count from the ratio of the current metric value to the desired value, using `desiredReplicas = ceil(currentReplicas × currentMetricValue / desiredMetricValue)` [3]. It skips scaling when that ratio is within a configurable tolerance of 1.0, which is 0.1 by default [3]. For average-based targets, the current value is the average across all Pods in the scale target, and Pods with missing metrics or that are not yet Ready are set aside when computing the final amount [3]. These details are from the Kubernetes 1.36 documentation.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "The formula, 0.1 default tolerance, averaging across Pods, and the handling of missing-metric and not-yet-Ready Pods are all stated in source 3, though the not-Ready rule is CPU-specific in the source and the answer generalizes it slightly.",
+        "raw": "{\"faithful\": true, \"reason\": \"The formula, 0.1 default tolerance, averaging across Pods, and the handling of missing-metric and not-yet-Ready Pods are all stated in source 3, though the not-Ready rule is CPU-specific in the source and the answer generalizes it slightly.\"}",
+        "cost": 0.059181559206808516
+      },
+      "error": null,
+      "latency_ms": 2548.7,
+      "prompt_tokens": 2623,
+      "completion_tokens": 320,
+      "truncated": false,
+      "cost": 0.10438389679594802
+    },
+    {
+      "id": "k8s-s08",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "What's the difference between resource requests and limits for a container?",
+      "answer": "In the 1.36 docs, a request is what the container is guaranteed for scheduling. The memory request is mainly used during Pod scheduling, and the CPU request typically sets a weighting when several containers compete for CPU [5]. A container may use more than its request if the node has spare resources [4]. A limit is the ceiling: the kernel throttles CPU above the CPU limit, and a container that exceeds its memory limit may be OOM-killed [4][5]. If you set a limit without a request, Kubernetes uses the limit as the request [4].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/configuration/manage-resources-containers"
+      ],
+      "relevant_doc_ids": [
+        "concepts/configuration/manage-resources-containers"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": false,
+        "correct": null,
+        "reason": "The answer says a request is what the container is 'guaranteed' for scheduling, but the sources never describe requests as guarantees, and source 4 notes a container may use more than its request.",
+        "raw": "{\"faithful\": false, \"reason\": \"The answer says a request is what the container is 'guaranteed' for scheduling, but the sources never describe requests as guarantees, and source 4 notes a container may use more than its request.\"}",
+        "cost": 0.05884974001067701
+      },
+      "error": null,
+      "latency_ms": 3316.2,
+      "prompt_tokens": 3151,
+      "completion_tokens": 346,
+      "truncated": false,
+      "cost": 0.11109520763383353
+    },
+    {
+      "id": "k8s-s09",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "What QoS class does a pod get when every container's CPU and memory requests equal its limits?",
+      "answer": "When every container's CPU and memory requests equal its limits, the Pod gets the `Guaranteed` QoS class [1][3]. The criteria also require each request and limit to be greater than zero [3]. These sources are from Kubernetes release 1.36 [1][3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/configure-pod-container/quality-service-pod",
+        "concepts/workloads/pods/pod-qos"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/pod-qos",
+        "tasks/configure-pod-container/quality-service-pod"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims that the Pod gets the Guaranteed class, that requests and limits must be greater than zero, and that sources are release 1.36 are all supported by sources 1 and 3, and it matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims that the Pod gets the Guaranteed class, that requests and limits must be greater than zero, and that sources are release 1.36 are all supported by sources 1 and 3, and it matches the reference answer.\"}",
+        "cost": 0.04138106491110901
+      },
+      "error": null,
+      "latency_ms": 2608.9,
+      "prompt_tokens": 2926,
+      "completion_tokens": 209,
+      "truncated": false,
+      "cost": 0.08388603355105052
+    },
+    {
+      "id": "k8s-s10",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I make sure Secrets stored in etcd are encrypted on disk?",
+      "answer": "Secrets are stored unencrypted in etcd by default, so you must configure encryption of Secret data in etcd, as described in the \"Encrypt Secret Data at Rest\" task [4]. After restarting `kube-apiserver`, new or updated Secrets should be encrypted on write, and you can verify this by reading the Secret from etcd with `etcdctl` and checking for the `k8s:enc:kms:v1:` or `k8s:enc:kms:v2:` prefix (KMS provider) [1]. Existing Secrets are not encrypted until rewritten, so run `kubectl get secrets --all-namespaces -o json | kubectl replace -f -` to re-save them encrypted [3]. These steps are from the 1.36 documentation.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/security/secrets-good-practices",
+        "tasks/administer-cluster/kms-provider",
+        "tasks/administer-cluster/encrypt-data"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/encrypt-data"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim (default unencrypted storage, encryption on write after restart, the etcdctl prefix check, and the replace command for existing Secrets) is supported by sources 1, 3, and 4, which are all from the 1.36 docs.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim (default unencrypted storage, encryption on write after restart, the etcdctl prefix check, and the replace command for existing Secrets) is supported by sources 1, 3, and 4, which are all from the 1.36 docs.\"}",
+        "cost": 0.04581245675622001
+      },
+      "error": null,
+      "latency_ms": 2770.6,
+      "prompt_tokens": 1977,
+      "completion_tokens": 335,
+      "truncated": false,
+      "cost": 0.08490289882951801
+    },
+    {
+      "id": "k8s-s11",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I pull container images from a private registry that needs a login?",
+      "answer": "Specify `imagePullSecrets` when you define a Pod, and only Pods that provide their own credentials can access the private registry [3]. A Pod can use multiple `imagePullSecrets`, and each image pull is attempted with the credentials that match its registry [5]. Alternatively, a cluster administrator can configure nodes to authenticate to the registry, or the kubelet can use a credential provider plugin [3]. These sources are from Kubernetes release 1.36, and exact steps depend on your container runtime and registry, so see the \"Pull an Image from a Private Registry\" task for a Docker Hub example [2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/containers/images",
+        "tasks/configure-pod-container/pull-image-private-registry"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/pull-image-private-registry"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim is supported: imagePullSecrets usage and Pod-scoped access, multiple secrets matched by registry, node configuration and credential provider options, runtime-dependent steps, and the release 1.36 source versions all appear in the sources.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim is supported: imagePullSecrets usage and Pod-scoped access, multiple secrets matched by registry, node configuration and credential provider options, runtime-dependent steps, and the release 1.36 source versions all appear in the sources.\"}",
+        "cost": 0.036564334644684005
+      },
+      "error": null,
+      "latency_ms": 3790.3,
+      "prompt_tokens": 1819,
+      "completion_tokens": 637,
+      "truncated": false,
+      "cost": 0.09012637520733002
+    },
+    {
+      "id": "k8s-s12",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I take a backup of etcd and restore it later?",
+      "answer": "In the 1.36 docs, you back up etcd by running `etcdctl snapshot save <backup-file-location>` with the endpoint and certificates, or by snapshotting the storage volume if etcd runs on one that supports backup [4][2]. To restore, stop all API server instances, restore state in all etcd instances, then restart the API servers [1]. Use `etcdutl --data-dir <data-dir-location> snapshot restore snapshot.db`, since `etcdctl` restore is deprecated [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/administer-cluster/configure-upgrade-etcd"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/configure-upgrade-etcd"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every factual claim (etcdctl snapshot save with endpoint and certs, volume snapshots, the stop-restore-restart sequence, the etcdutl restore command, and etcdctl restore deprecation) is supported by sources 1, 2, and 4.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every factual claim (etcdctl snapshot save with endpoint and certs, volume snapshots, the stop-restore-restart sequence, the etcdutl restore command, and etcdctl restore deprecation) is supported by sources 1, 2, and 4.\"}",
+        "cost": 0.040214345802130506
+      },
+      "error": null,
+      "latency_ms": 3024.9,
+      "prompt_tokens": 2374,
+      "completion_tokens": 358,
+      "truncated": false,
+      "cost": 0.08478515653411652
+    },
+    {
+      "id": "k8s-s13",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "What are the steps to upgrade a kubeadm-built cluster to the next minor release?",
+      "answer": "The sources describe upgrading a kubeadm cluster from 1.35.x to 1.36.x (release 1.36), and skipping minor versions is unsupported [1]. The high-level workflow is to upgrade a primary control plane node, then the additional control plane nodes, then the worker nodes [1]. On the primary control plane node, `kubeadm upgrade apply` runs preflight checks, upgrades the control plane manifests, and upgrades kube-proxy and CoreDNS once all kube-apiservers are at the target version [4]. kubeadm does not install or manage kubelet or kubectl, so you must ensure they match the target control plane version [5].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade",
+        "reference/setup-tools/kubeadm/implementation-details",
+        "setup/production-environment/tools/kubeadm/install-kubeadm"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim (the 1.35→1.36 path, no minor-version skipping, the control-plane-first workflow, the apply steps including conditional kube-proxy/CoreDNS upgrades, and the kubelet/kubectl version matching) is supported by Sources 1, 4, and 5.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim (the 1.35→1.36 path, no minor-version skipping, the control-plane-first workflow, the apply steps including conditional kube-proxy/CoreDNS upgrades, and the kubelet/kubectl version matching) is supported by Sources 1, 4, and 5.\"}",
+        "cost": 0.05171027537133151
+      },
+      "error": null,
+      "latency_ms": 4402.5,
+      "prompt_tokens": 2770,
+      "completion_tokens": 773,
+      "truncated": false,
+      "cost": 0.12273028718850902
+    },
+    {
+      "id": "k8s-s14",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I run a helper container next to my app that starts before it and keeps running for the pod's whole life?",
+      "answer": "Use a sidecar container. In Kubernetes 1.36, a sidecar is an init container with its `restartPolicy` set to `Always`, so it starts and keeps running for the entire life of the Pod [4]. Regular init containers do not do this, since they always run to completion [1][5]. Sidecars can also provide a Pod-local service to the main app container [3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/pods/sidecar-containers",
+        "concepts/workloads/pods/init-containers",
+        "reference/glossary/init-container",
+        "reference/glossary/sidecar-container"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/sidecar-containers"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Each claim is supported by the cited sources: a sidecar is an init container with restartPolicy Always that keeps running for the Pod's life (source 4), regular init containers run to completion (sources 1, 5), and sidecars provide Pod-local services (source 3).",
+        "raw": "{\"faithful\": true, \"reason\": \"Each claim is supported by the cited sources: a sidecar is an init container with restartPolicy Always that keeps running for the Pod's life (source 4), regular init containers run to completion (sources 1, 5), and sidecars provide Pod-local services (source 3).\"}",
+        "cost": 0.03085918524022951
+      },
+      "error": null,
+      "latency_ms": 2734.0,
+      "prompt_tokens": 1749,
+      "completion_tokens": 267,
+      "truncated": false,
+      "cost": 0.06386984333279552
+    },
+    {
+      "id": "k8s-s15",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How can I stop my container from running as root?",
+      "answer": "You can use the Pod `securityContext` to set a specific Linux user and group for the Pod's processes and explicitly restrict containers from running as root users. Settings in the Pod manifest take precedence over values in the container image [3]. Make sure the assigned user or group has the permissions the application needs, because a wrong user or group can cause file access issues or failed operations [3]. These sources are from Kubernetes release 1.36. They don't give the exact field names for the root restriction, so check the Pod securityContext reference for those.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/security/linux-kernel-security-constraints"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/security-context"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every factual claim (Pod securityContext sets user/group and restricts root, manifest values override image values, wrong permissions cause failures, sources are release 1.36, and no exact field names are given) is supported by source 3 or the source metadata.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every factual claim (Pod securityContext sets user/group and restricts root, manifest values override image values, wrong permissions cause failures, sources are release 1.36, and no exact field names are given) is supported by source 3 or the source metadata.\"}",
+        "cost": 0.03962563432512301
+      },
+      "error": null,
+      "latency_ms": 3197.4,
+      "prompt_tokens": 2095,
+      "completion_tokens": 401,
+      "truncated": false,
+      "cost": 0.08351139897477303
+    },
+    {
+      "id": "k8s-s16",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "What DNS name can other pods use to reach my Service?",
+      "answer": "Pods in the same namespace can use the Service name alone, and pods in other namespaces must qualify it as `my-service.my-ns` [1]. The full form is `<service-name>.<namespace-name>.svc.cluster.local`, which is needed to reach across namespaces [4]. These answers come from the Kubernetes 1.36 documentation.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/services-networking/service",
+        "concepts/overview/working-with-objects/namespaces"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/dns-pod-service"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Each claim is supported by the cited sources: same-namespace lookup by service name, cross-namespace qualification as `my-service.my-ns`, and the full `<service-name>.<namespace-name>.svc.cluster.local` form for cross-namespace access.",
+        "raw": "{\"faithful\": true, \"reason\": \"Each claim is supported by the cited sources: same-namespace lookup by service name, cross-namespace qualification as `my-service.my-ns`, and the full `<service-name>.<namespace-name>.svc.cluster.local` form for cross-namespace access.\"}",
+        "cost": 0.053786821308412516
+      },
+      "error": null,
+      "latency_ms": 3155.3,
+      "prompt_tokens": 3101,
+      "completion_tokens": 292,
+      "truncated": false,
+      "cost": 0.10260705851988902
+    },
+    {
+      "id": "k8s-s17",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "Can I change a running container's CPU allocation without recreating the pod?",
+      "answer": "Yes. You can resize a running container's CPU and memory without recreating the Pod, which is called in-place Pod vertical scaling [1]. You request it by updating the container's desired `requests` and `limits`, typically through the Pod's `resize` subresource [3]. The sources are from Kubernetes 1.36, where this container-level feature is stable as of v1.35 [3][4]. Whether a container restarts for the change is controlled by its `resizePolicy` [1][4].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/pods/pod-lifecycle",
+        "tasks/configure-pod-container/resize-container-resources",
+        "concepts/configuration/manage-resources-containers"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/resize-container-resources",
+        "tasks/configure-pod-container/resize-pod-resources"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim is supported: in-place resize without recreating the Pod [1], updating desired requests and limits via the resize subresource [3], the v1.35 stable status of the container-level feature [3][4], and resizePolicy controlling restarts [1][4].",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim is supported: in-place resize without recreating the Pod [1], updating desired requests and limits via the resize subresource [3], the v1.35 stable status of the container-level feature [3][4], and resizePolicy controlling restarts [1][4].\"}",
+        "cost": 0.04905572180227952
+      },
+      "error": null,
+      "latency_ms": 3157.0,
+      "prompt_tokens": 3067,
+      "completion_tokens": 394,
+      "truncated": false,
+      "cost": 0.10297098925113003
+    },
+    {
+      "id": "k8s-s18",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How can I troubleshoot a running pod whose image has no shell or debugging tools?",
+      "answer": "Sources are from Kubernetes 1.36. You can't use `kubectl exec` if the container image has no shell, so you can use `kubectl debug` instead [1][5]. One option is to add an ephemeral debugging container to the running Pod, for example `kubectl debug -it <pod> --image=busybox:1.28 --target=<container>` [5]. Another option is to make a copy of the Pod with a different image, such as `kubectl debug myapp --copy-to=myapp-debug --set-image=*=ubuntu` [4].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/debug/debug-application/debug-running-pod"
+      ],
+      "relevant_doc_ids": [
+        "tasks/debug/debug-application/debug-running-pod",
+        "concepts/workloads/pods/ephemeral-containers"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim matches the sources: kubectl exec fails without a shell, kubectl debug is the alternative, and the ephemeral container and --copy-to/--set-image examples are quoted accurately from sources 4 and 5.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim matches the sources: kubectl exec fails without a shell, kubectl debug is the alternative, and the ephemeral container and --copy-to/--set-image examples are quoted accurately from sources 4 and 5.\"}",
+        "cost": 0.037945130654392506
+      },
+      "error": null,
+      "latency_ms": 2732.1,
+      "prompt_tokens": 2394,
+      "completion_tokens": 325,
+      "truncated": false,
+      "cost": 0.08096388385608602
+    },
+    {
+      "id": "k8s-s19",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "How do I block all incoming traffic to the pods in a namespace by default?",
+      "answer": "Create a NetworkPolicy in the namespace that selects all pods but allows no ingress traffic to them; this isolates those pods for ingress even if no other policy selects them, and it does not affect egress [3]. The sources are from Kubernetes release 1.36 [3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/services-networking/network-policies"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/network-policies"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Source 3 supports every claim: a NetworkPolicy selecting all pods with no ingress allowed isolates them for ingress, doesn't affect egress, and the source is release 1.36.",
+        "raw": "{\"faithful\": true, \"reason\": \"Source 3 supports every claim: a NetworkPolicy selecting all pods with no ingress allowed isolates them for ingress, doesn't affect egress, and the source is release 1.36.\"}",
+        "cost": 0.021568247748547507
+      },
+      "error": null,
+      "latency_ms": 2998.8,
+      "prompt_tokens": 1116,
+      "completion_tokens": 90,
+      "truncated": false,
+      "cost": 0.038330469075706516
+    },
+    {
+      "id": "k8s-s20",
+      "type": "single_hop",
+      "version": "1.36",
+      "question": "What happens to the data in an emptyDir volume when its pod is removed from the node?",
+      "answer": "Per the Kubernetes 1.36 docs, when a Pod is removed from a node for any reason, the data in its `emptyDir` is deleted permanently [1]. A disk-backed `emptyDir` is removed only when the Pod leaves the node, and it survives a node reboot as long as the Pod is not evicted or deleted [3]. A container crash does not remove the Pod from the node, so the data survives container crashes [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/storage/volumes",
+        "reference/node/what-happens-on-restart"
+      ],
+      "relevant_doc_ids": [
+        "concepts/storage/volumes",
+        "concepts/storage/ephemeral-volumes"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims that emptyDir data is permanently deleted when the Pod leaves the node, survives reboots and container crashes, match sources 1 and 3, and it agrees with the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims that emptyDir data is permanently deleted when the Pod leaves the node, survives reboots and container crashes, match sources 1 and 3, and it agrees with the reference answer.\"}",
+        "cost": 0.046658060514103504
+      },
+      "error": null,
+      "latency_ms": 2738.5,
+      "prompt_tokens": 2778,
+      "completion_tokens": 376,
+      "truncated": false,
+      "cost": 0.09651657069412051
+    },
+    {
+      "id": "k8s-e01",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What is the default grace period a pod gets to shut down?",
+      "answer": "By default, all deletes are graceful within 30 seconds [4]. The default `terminationGracePeriodSeconds` is also 30 seconds [2]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/pods/pod-lifecycle"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/pods/pod-lifecycle"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Both cited claims (default graceful delete within 30 seconds and default terminationGracePeriodSeconds of 30 seconds) and the 1.36 release label are supported by the sources, and the answer matches the reference answer of 30 seconds.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Both cited claims (default graceful delete within 30 seconds and default terminationGracePeriodSeconds of 30 seconds) and the 1.36 release label are supported by the sources, and the answer matches the reference answer of 30 seconds.\"}",
+        "cost": 0.04858475262067352
+      },
+      "error": null,
+      "latency_ms": 2390.7,
+      "prompt_tokens": 3443,
+      "completion_tokens": 167,
+      "truncated": false,
+      "cost": 0.09437580168682053
+    },
+    {
+      "id": "k8s-e02",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "Which namespace label rejects pods that violate the restricted Pod Security Standard?",
+      "answer": "The label is `pod-security.kubernetes.io/enforce` set to `restricted`. The `enforce` label prohibits creating any Pod in the labeled Namespace that does not meet the requirements of the indicated level [4]. Setting it to `restricted` applies that check to the restricted standard [2]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/labels-annotations-taints",
+        "tutorials/security/cluster-level-pss"
+      ],
+      "relevant_doc_ids": [
+        "concepts/security/pod-security-admission",
+        "tasks/configure-pod-container/enforce-standards-namespace-labels"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer names the `pod-security.kubernetes.io/enforce: restricted` label, which matches the reference, and its claims that enforce prohibits non-compliant pods and that the sources are release 1.36 are supported by sources 4 and 2.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer names the `pod-security.kubernetes.io/enforce: restricted` label, which matches the reference, and its claims that enforce prohibits non-compliant pods and that the sources are release 1.36 are supported by sources 4 and 2.\"}",
+        "cost": 0.0440249146351245
+      },
+      "error": null,
+      "latency_ms": 3305.5,
+      "prompt_tokens": 2680,
+      "completion_tokens": 327,
+      "truncated": false,
+      "cost": 0.09021200596762201
+    },
+    {
+      "id": "k8s-e03",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What is the default backoffLimit for a Job?",
+      "answer": "In Kubernetes 1.36, `.spec.backoffLimit` defaults to 6 [1]. If `.spec.backoffLimitPerIndex` is specified, `.spec.backoffLimit` instead defaults to 2147483647 (MaxInt32) [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/job"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/job"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer states the default backoffLimit is 6, matching the reference and Source 1, and its additional claim about 2147483647 when backoffLimitPerIndex is set is also directly supported by Source 1.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer states the default backoffLimit is 6, matching the reference and Source 1, and its additional claim about 2147483647 when backoffLimitPerIndex is set is also directly supported by Source 1.\"}",
+        "cost": 0.03804146525972101
+      },
+      "error": null,
+      "latency_ms": 1748.8,
+      "prompt_tokens": 3043,
+      "completion_tokens": 164,
+      "truncated": false,
+      "cost": 0.07939041863572052
+    },
+    {
+      "id": "k8s-e04",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "Which Job field cleans up a finished Job automatically after a number of seconds?",
+      "answer": "The `.spec.ttlSecondsAfterFinished` field cleans up a finished Job (either `Complete` or `Failed`) automatically after the given number of seconds [1][2]. The Job becomes eligible for deletion that many seconds after it finishes, and its dependent objects, such as Pods, are deleted with it [2]. These sources are from Kubernetes release 1.36 [1][2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/ttlafterfinished",
+        "concepts/workloads/controllers/job"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/ttlafterfinished",
+        "concepts/workloads/controllers/job"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer names .spec.ttlSecondsAfterFinished, which matches the reference, and every claim (automatic cleanup after N seconds, eligibility after finishing, cascading deletion of Pods, release 1.36) is supported by sources 1 and 2.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer names .spec.ttlSecondsAfterFinished, which matches the reference, and every claim (automatic cleanup after N seconds, eligibility after finishing, cascading deletion of Pods, release 1.36) is supported by sources 1 and 2.\"}",
+        "cost": 0.03148000825234651
+      },
+      "error": null,
+      "latency_ms": 2507.5,
+      "prompt_tokens": 2280,
+      "completion_tokens": 198,
+      "truncated": false,
+      "cost": 0.06648158152170153
+    },
+    {
+      "id": "k8s-e05",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What are the default maxSurge and maxUnavailable values for a Deployment rolling update?",
+      "answer": "For a Deployment's RollingUpdate strategy, both `maxSurge` and `maxUnavailable` default to 25% [1][2][3]. These sources are from Kubernetes release 1.36 [1][2][3]. Percentages are rounded down for `maxUnavailable` and up for `maxSurge` [2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/deployment",
+        "tasks/run-application/update-deployment-rolling"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/deployment"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Sources 1, 2, and 3 all state a 25% default for both maxSurge and maxUnavailable, the rounding directions and release 1.36 are also supported, and this matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Sources 1, 2, and 3 all state a 25% default for both maxSurge and maxUnavailable, the rounding directions and release 1.36 are also supported, and this matches the reference answer.\"}",
+        "cost": 0.05103593313403201
+      },
+      "error": null,
+      "latency_ms": 2250.6,
+      "prompt_tokens": 3366,
+      "completion_tokens": 250,
+      "truncated": false,
+      "cost": 0.10044488182251603
+    },
+    {
+      "id": "k8s-e06",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "Which concurrencyPolicy values can a CronJob use?",
+      "answer": "In Kubernetes 1.36, a CronJob can use `Allow` (the default), `Forbid`, or `Replace` [1]. The spec may specify only one of these policies [1]. `Allow` lets Jobs run concurrently, `Forbid` skips a new run while the previous one is still running, and `Replace` replaces the running Job with a new one [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/controllers/cron-jobs"
+      ],
+      "relevant_doc_ids": [
+        "concepts/workloads/controllers/cron-jobs"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer lists Allow (default), Forbid, and Replace, matching the reference, and each claim about the policies and the one-policy restriction is supported by source 1.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer lists Allow (default), Forbid, and Replace, matching the reference, and each claim about the policies and the one-policy restriction is supported by source 1.\"}",
+        "cost": 0.03256109660103301
+      },
+      "error": null,
+      "latency_ms": 2400.5,
+      "prompt_tokens": 2565,
+      "completion_tokens": 197,
+      "truncated": false,
+      "cost": 0.07055974648060802
+    },
+    {
+      "id": "k8s-e07",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What is the default port range for NodePort services?",
+      "answer": "The default NodePort range is 30000-32767 [3]. The control plane allocates NodePort values from the range set by the `--service-node-port-range` flag, which defaults to that range [3]. This information is from the 1.36 release documentation [1][2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/services-networking/service",
+        "reference/networking/ports-and-protocols"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/service"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims that the default NodePort range is 30000-32767, set via the --service-node-port-range flag, are all stated in the cited sources, and the answer matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims that the default NodePort range is 30000-32767, set via the --service-node-port-range flag, are all stated in the cited sources, and the answer matches the reference answer.\"}",
+        "cost": 0.03967915355030551
+      },
+      "error": null,
+      "latency_ms": 2079.9,
+      "prompt_tokens": 2664,
+      "completion_tokens": 173,
+      "truncated": false,
+      "cost": 0.07745302268411403
+    },
+    {
+      "id": "k8s-e08",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "Which kubectl drain flag do I need when the node runs DaemonSet pods?",
+      "answer": "You need the `--ignore-daemonsets` flag, because without it the drain won't succeed when the node has DaemonSet-managed pods [1]. The command is `kubectl drain --ignore-daemonsets <node name>` [4]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/administer-cluster/safely-drain-node"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/safely-drain-node"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Source 1 says `--ignore-daemonsets` is needed for a successful drain when DaemonSet pods are present, source 4 shows the command form, and the release metadata confirms 1.36; the answer matches the reference.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Source 1 says `--ignore-daemonsets` is needed for a successful drain when DaemonSet pods are present, source 4 shows the command form, and the release metadata confirms 1.36; the answer matches the reference.\"}",
+        "cost": 0.04741803351169502
+      },
+      "error": null,
+      "latency_ms": 2641.6,
+      "prompt_tokens": 3104,
+      "completion_tokens": 236,
+      "truncated": false,
+      "cost": 0.09327330564806104
+    },
+    {
+      "id": "k8s-e09",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What is the default hard eviction threshold for memory.available on Linux nodes?",
+      "answer": "The default hard eviction threshold for `memory.available` on Linux nodes is `memory.available<100Mi` [1]. This applies to the Kubernetes 1.36 docs the sources come from [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/scheduling-eviction/node-pressure-eviction"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Source 1 (release 1.36) lists the default hard threshold as memory.available<100Mi for Linux nodes, and the answer matches the reference and cites the 1.36 release correctly.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Source 1 (release 1.36) lists the default hard threshold as memory.available<100Mi for Linux nodes, and the answer matches the reference and cites the 1.36 release correctly.\"}",
+        "cost": 0.04322212625738702
+      },
+      "error": null,
+      "latency_ms": 1930.5,
+      "prompt_tokens": 3196,
+      "completion_tokens": 159,
+      "truncated": false,
+      "cost": 0.08594117179805852
+    },
+    {
+      "id": "k8s-e10",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What does imagePullPolicy default to when the image tag is :latest?",
+      "answer": "When you omit `imagePullPolicy` and the image tag is `:latest`, the policy is automatically set to `Always` when the Pod is submitted [3]. The sources are from Kubernetes release 1.36 [3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/containers/images"
+      ],
+      "relevant_doc_ids": [
+        "concepts/containers/images"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": null,
+        "correct": null,
+        "reason": "",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Source 3 states that omitting imagePullPolicy with a :latest tag sets it to Always when the Pod is submitted, and the answer's release claim matches the sources' release=\"1.36\" attribute, agreeing with the reference answer Always.\"}",
+        "cost": 0.04043912654789701
+      },
+      "error": null,
+      "latency_ms": 3089.4,
+      "prompt_tokens": 2617,
+      "completion_tokens": 151,
+      "truncated": false,
+      "cost": 0.07653249201097502
+    },
+    {
+      "id": "k8s-e11",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What is the maximum size of a single Secret?",
+      "answer": "Individual Secrets are limited to 1MiB in size [1]. This is from the Kubernetes 1.36 documentation [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/configuration/secret"
+      ],
+      "relevant_doc_ids": [
+        "concepts/configuration/secret"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Source 1 states individual Secrets are limited to 1MiB in size, which matches the answer and the reference; the release citation is also supported by the source metadata.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Source 1 states individual Secrets are limited to 1MiB in size, which matches the answer and the reference; the release citation is also supported by the source metadata.\"}",
+        "cost": 0.04185203409271501
+      },
+      "error": null,
+      "latency_ms": 1860.1,
+      "prompt_tokens": 3525,
+      "completion_tokens": 104,
+      "truncated": false,
+      "cost": 0.08514908726535753
+    },
+    {
+      "id": "k8s-e12",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "Which PersistentVolume access mode limits the volume to a single pod?",
+      "answer": "The access mode that limits a volume to a single Pod is `ReadWriteOncePod`. It lets the volume be mounted as read-write by a single Pod, so only one Pod across the whole cluster can read or write the PVC [4]. Volume access modes are constrained to a single Pod only when set to ReadWriteOncePod [2]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/storage/persistent-volumes"
+      ],
+      "relevant_doc_ids": [
+        "concepts/storage/persistent-volumes"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer names ReadWriteOncePod, matching the reference, and each factual claim (single-Pod read-write mount, cluster-wide restriction, release 1.36) is supported by sources 2 and 4.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer names ReadWriteOncePod, matching the reference, and each factual claim (single-Pod read-write mount, cluster-wide restriction, release 1.36) is supported by sources 2 and 4.\"}",
+        "cost": 0.040225049647167006
+      },
+      "error": null,
+      "latency_ms": 2770.9,
+      "prompt_tokens": 2464,
+      "completion_tokens": 261,
+      "truncated": false,
+      "cost": 0.08056784158973551
+    },
+    {
+      "id": "k8s-e13",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "What is the kubelet's default --max-pods value?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": false,
+      "cited": [],
+      "relevant_doc_ids": [
+        "reference/command-line-tools-reference/kubelet"
+      ],
+      "invalid_citations": [],
+      "key_match": false,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 3269.8,
+      "prompt_tokens": 3632,
+      "completion_tokens": 359,
+      "truncated": false,
+      "cost": 0.058089767013085505
+    },
+    {
+      "id": "k8s-e14",
+      "type": "exact_string",
+      "version": "1.36",
+      "question": "Which port does the kubelet API listen on?",
+      "answer": "The kubelet provides an HTTP API that is typically exposed on TCP port 10250 on cluster worker nodes [3]. This is from the Kubernetes 1.36 documentation.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/security/api-server-bypass-risks"
+      ],
+      "relevant_doc_ids": [
+        "reference/networking/ports-and-protocols"
+      ],
+      "invalid_citations": [],
+      "key_match": true,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claim that the kubelet API is typically exposed on TCP port 10250 on worker nodes is directly stated in source 3, and it matches the reference answer of 10250 (TCP); the citation and release note are also accurate.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claim that the kubelet API is typically exposed on TCP port 10250 on worker nodes is directly stated in source 3, and it matches the reference answer of 10250 (TCP); the citation and release note are also accurate.\"}",
+        "cost": 0.039582818944977005
+      },
+      "error": null,
+      "latency_ms": 2630.5,
+      "prompt_tokens": 3166,
+      "completion_tokens": 159,
+      "truncated": false,
+      "cost": 0.08198074913455351
+    },
+    {
+      "id": "k8s-m01",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "How do I give every container in a namespace a default memory limit and also cap the total memory the namespace can use?",
+      "answer": "In the namespace, add a LimitRange that sets a default memory limit, which the control plane applies to any container that doesn't specify its own [2][5]. Add a ResourceQuota to cap namespace totals, since it can restrict the total memory request and total memory limit for all Pods in the namespace [3]. A namespace with a memory ResourceQuota requires every Pod and container to have a memory limit, which the LimitRange default helps satisfy [1]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/administer-cluster/manage-resources/memory-default-namespace",
+        "tasks/configure-pod-container/assign-memory-resource",
+        "tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/manage-resources/memory-default-namespace",
+        "tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Each claim is supported: a LimitRange default applies to containers without a limit [2][5], ResourceQuota restricts memory request and limit totals [3], a memory quota requires limits that the LimitRange default helps satisfy [1], and the sources are release 1.36.",
+        "raw": "{\"faithful\": true, \"reason\": \"Each claim is supported: a LimitRange default applies to containers without a limit [2][5], ResourceQuota restricts memory request and limit totals [3], a memory quota requires limits that the LimitRange default helps satisfy [1], and the sources are release 1.36.\"}",
+        "cost": 0.04281538014600002
+      },
+      "error": null,
+      "latency_ms": 3772.6,
+      "prompt_tokens": 1990,
+      "completion_tokens": 598,
+      "truncated": false,
+      "cost": 0.09612052842777002
+    },
+    {
+      "id": "k8s-m02",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "How do I load all keys of a ConfigMap as environment variables, and will the pod see it if I edit the ConfigMap later?",
+      "answer": "In release 1.36, use `envFrom` with a `configMapRef` in the Pod spec, which selects all key-value pairs in the ConfigMap [1]. Each key becomes an environment variable name in the Pod [3].\n\nThe sources don't say whether a running Pod sees a later ConfigMap edit. They show editing a ConfigMap value with `kubectl edit` [5], but the excerpt ends before showing the result, so I don't know based on these docs.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/configuration/configmap",
+        "tasks/configure-pod-container/configure-pod-configmap",
+        "tutorials/configuration/updating-configuration-via-a-configmap"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/configure-pod-configmap",
+        "concepts/configuration/configmap"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every factual claim is supported by the sources (envFrom/configMapRef selects all keys, and each key becomes an env var name), and the answer correctly says the excerpt doesn't show whether edits reach a running Pod.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every factual claim is supported by the sources (envFrom/configMapRef selects all keys, and each key becomes an env var name), and the answer correctly says the excerpt doesn't show whether edits reach a running Pod.\"}",
+        "cost": 0.056377151807245514
+      },
+      "error": null,
+      "latency_ms": 3868.3,
+      "prompt_tokens": 3027,
+      "completion_tokens": 580,
+      "truncated": false,
+      "cost": 0.11981884133858103
+    },
+    {
+      "id": "k8s-m03",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "When a node is under memory pressure, how does pod priority affect which pods get evicted?",
+      "answer": "In the 1.36 documentation, the kubelet ranks pods for eviction by first checking whether a pod's usage exceeds its requests, then by Pod Priority, then by usage relative to requests [1][3]. Among `BestEffort` and `Burstable` pods whose usage exceeds requests, lower-priority pods are evicted first [1]. Pods whose usage is below requests are evicted last, again by priority, and kubelet eviction does not evict a pod whose usage doesn't exceed its requests [1][3]. The kubelet does not use QoS class to determine eviction order [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "concepts/scheduling-eviction/pod-priority-preemption"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/node-pressure-eviction",
+        "concepts/scheduling-eviction/pod-priority-preemption"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Each claim matches the sources: the ranking order, priority-based eviction among pods over their requests, the last-resort ordering for pods under requests, the no-eviction statement from source 3, and the note that QoS is not used.",
+        "raw": "{\"faithful\": true, \"reason\": \"Each claim matches the sources: the ranking order, priority-based eviction among pods over their requests, the last-resort ordering for pods under requests, the no-eviction statement from source 3, and the note that QoS is not used.\"}",
+        "cost": 0.0662460969308985
+      },
+      "error": null,
+      "latency_ms": 3210.6,
+      "prompt_tokens": 2660,
+      "completion_tokens": 401,
+      "truncated": false,
+      "cost": 0.11617953402617101
+    },
+    {
+      "id": "k8s-m04",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "How do I create a Secret from the command line and then mount it into a pod as files?",
+      "answer": "You can create a Secret with `kubectl create secret generic <name> --from-literal=key=value`, for example `kubectl create secret generic prod-db-secret --from-literal=username=produser --from-literal=password=Y4nys7f11` [5]. Alternatively, you can package files with `--from-file` [2]. Then create a Pod whose Volume mounts the Secret, and each key in the Secret's data becomes a file in the `mountPath` directory [1]. The sources show the Pod being created with `kubectl apply -f` on its manifest, and the example manifest's contents are not included, so I can't give its exact volume fields [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/inject-data-application/distribute-credentials-secure",
+        "tasks/configure-pod-container/configure-projected-volume-storage"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configmap-secret/managing-secret-using-kubectl",
+        "tasks/inject-data-application/distribute-credentials-secure"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every factual claim is supported: the `--from-literal` command matches source 5, `--from-file` appears in source 2, the Volume-mounted Secret with one file per key is in source 1, and the `kubectl apply -f` usage is shown in source 1.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every factual claim is supported: the `--from-literal` command matches source 5, `--from-file` appears in source 2, the Volume-mounted Secret with one file per key is in source 1, and the `kubectl apply -f` usage is shown in source 1.\"}",
+        "cost": 0.05062918702264501
+      },
+      "error": null,
+      "latency_ms": 3985.2,
+      "prompt_tokens": 2867,
+      "completion_tokens": 475,
+      "truncated": false,
+      "cost": 0.10673874270397803
+    },
+    {
+      "id": "k8s-m05",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "I want external HTTP traffic to reach my Deployment through an Ingress. Which objects do I need and how do they connect?",
+      "answer": "You need an Ingress resource and an Ingress controller to fulfill it. The Ingress controller is usually a load balancer, and the Ingress exposes HTTP and HTTPS routes from outside the cluster to Services inside it [1]. Each Ingress rule has a backend made of a Service name and port, and HTTP requests that match the rule's host and path go to that Service [2]. The sources don't describe how a Deployment connects to a Service, so I can't say how to link the Deployment itself. These sources are from Kubernetes 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/services-networking/ingress"
+      ],
+      "relevant_doc_ids": [
+        "concepts/services-networking/ingress",
+        "concepts/services-networking/service"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every factual claim is supported by sources 1 and 2 (Ingress controller fulfills the Ingress, usually via a load balancer; rules map host and path to a Service backend), and the release claim matches the source metadata.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every factual claim is supported by sources 1 and 2 (Ingress controller fulfills the Ingress, usually via a load balancer; rules map host and path to a Service backend), and the release claim matches the source metadata.\"}",
+        "cost": 0.03950789202972151
+      },
+      "error": null,
+      "latency_ms": 3874.9,
+      "prompt_tokens": 2029,
+      "completion_tokens": 524,
+      "truncated": false,
+      "cost": 0.08927006760441003
+    },
+    {
+      "id": "k8s-m06",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "How do I drain a node for maintenance without dropping my app below a minimum number of running replicas?",
+      "answer": "Create a PodDisruptionBudget for the application with `minAvailable` set to the minimum number of replicas it needs, since a PDB limits how many of its Pods can be down at once from voluntary disruptions [2][4]. Then run `kubectl drain <node-to-drain> --ignore-daemonsets` [5], adding `--ignore-daemonsets` because DaemonSet pods otherwise block the drain [3]. The drain respects the PDB, and any drain that would drop healthy replicas below the budget is blocked [1]. These sources are from Kubernetes release 1.36.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/pods/disruptions",
+        "tasks/run-application/configure-pdb",
+        "tasks/administer-cluster/kubeadm/kubeadm-upgrade",
+        "tasks/administer-cluster/safely-drain-node"
+      ],
+      "relevant_doc_ids": [
+        "tasks/administer-cluster/safely-drain-node",
+        "tasks/run-application/configure-pdb"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Each claim (PDB with minAvailable, the kubectl drain command, the need for --ignore-daemonsets, and PDB-respecting drains being blocked) is supported by sources 1-5.",
+        "raw": "{\"faithful\": true, \"reason\": \"Each claim (PDB with minAvailable, the kubectl drain command, the need for --ignore-daemonsets, and PDB-respecting drains being blocked) is supported by sources 1-5.\"}",
+        "cost": 0.045566268320380514
+      },
+      "error": null,
+      "latency_ms": 3742.1,
+      "prompt_tokens": 2448,
+      "completion_tokens": 563,
+      "truncated": false,
+      "cost": 0.10190060474748003
+    },
+    {
+      "id": "k8s-m07",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "What do I need installed for CPU-based autoscaling to work, and how does the autoscaler then compute replicas?",
+      "answer": "The sources don't say what CPU-based HPA requires to be installed. They say the Metrics Server is needed for the VPA [3], which is a different autoscaler. In the 1.36 docs, the HPA controller adjusts replicas by updating the Deployment to keep average CPU utilization across all Pods at 50% [2]. For example, with a 200 milli-core request per Pod, that target is an average usage of 100 milli-cores [2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/autoscaling",
+        "tasks/run-application/horizontal-pod-autoscale-walkthrough"
+      ],
+      "relevant_doc_ids": [
+        "tasks/debug/debug-cluster/resource-metrics-pipeline",
+        "concepts/workloads/autoscaling/horizontal-pod-autoscale"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim is supported: the Metrics Server requirement is stated for VPA [3], and the HPA's 50% average-CPU target, Deployment update, and 200m-to-100m example are in [2]; the admission that the sources don't cover HPA prerequisites is accurate.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim is supported: the Metrics Server requirement is stated for VPA [3], and the HPA's 50% average-CPU target, Deployment update, and 200m-to-100m example are in [2]; the admission that the sources don't cover HPA prerequisites is accurate.\"}",
+        "cost": 0.04630483362789901
+      },
+      "error": null,
+      "latency_ms": 3443.9,
+      "prompt_tokens": 2567,
+      "completion_tokens": 493,
+      "truncated": false,
+      "cost": 0.10016658185156702
+    },
+    {
+      "id": "k8s-m08",
+      "type": "multi_hop",
+      "version": "1.36",
+      "question": "How do I dedicate some nodes to one team so other pods stay off them and that team's pods land only there?",
+      "answer": "Taint the nodes with the team's group name, for example `kubectl taint nodes nodename dedicated=groupName:NoSchedule`, and add a matching toleration to that team's pods [1]. On their own, tolerations let those pods use the dedicated nodes as well as other nodes, so to keep them only on the dedicated nodes, also label the same nodes (e.g. `dedicated=groupName`) and add a node affinity requiring that label [1]. The source suggests a custom admission controller can add the toleration and affinity automatically [1]. This is from the Kubernetes 1.36 docs.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/scheduling-eviction/taint-and-toleration"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/taint-and-toleration",
+        "concepts/scheduling-eviction/assign-pod-node"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": null,
+        "reason": "Every claim (the taint command, the matching toleration, the need for a label plus node affinity to restrict pods, the admission controller suggestion, and the 1.36 docs origin) is supported by source 1 and its release metadata.",
+        "raw": "{\"faithful\": true, \"reason\": \"Every claim (the taint command, the matching toleration, the need for a label plus node affinity to restrict pods, the admission controller suggestion, and the 1.36 docs origin) is supported by source 1 and its release metadata.\"}",
+        "cost": 0.03051666219906151
+      },
+      "error": null,
+      "latency_ms": 2992.1,
+      "prompt_tokens": 1770,
+      "completion_tokens": 346,
+      "truncated": false,
+      "cost": 0.06798011982681151
+    },
+    {
+      "id": "k8s-u01",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "How much does the Amazon EKS control plane cost per hour?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 1318.0,
+      "prompt_tokens": 2520,
+      "completion_tokens": 12,
+      "truncated": false,
+      "cost": 0.027615920194170005
+    },
+    {
+      "id": "k8s-u02",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "How do I enable encrypted overlay networks in Docker Swarm mode?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 1749.2,
+      "prompt_tokens": 2138,
+      "completion_tokens": 81,
+      "truncated": false,
+      "cost": 0.027219877927819505
+    },
+    {
+      "id": "k8s-u03",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "Which Helm chart is best for running a highly available PostgreSQL cluster?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 1841.9,
+      "prompt_tokens": 2159,
+      "completion_tokens": 132,
+      "truncated": false,
+      "cost": 0.030174139157893506
+    },
+    {
+      "id": "k8s-u04",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "How many pods can an AWS t3.medium node run with the VPC CNI plugin?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 1732.9,
+      "prompt_tokens": 2712,
+      "completion_tokens": 61,
+      "truncated": false,
+      "cost": 0.03229350047512051
+    },
+    {
+      "id": "k8s-u05",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "When will Kubernetes 1.40 be released?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 2053.3,
+      "prompt_tokens": 1806,
+      "completion_tokens": 116,
+      "truncated": false,
+      "cost": 0.025539374257089006
+    },
+    {
+      "id": "k8s-u06",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "How do I configure an OpenShift Route for TLS passthrough?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 2249.8,
+      "prompt_tokens": 2525,
+      "completion_tokens": 159,
+      "truncated": false,
+      "cost": 0.03553676552118001
+    },
+    {
+      "id": "k8s-u07",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "How do I turn on Istio's strict mTLS mode for the whole mesh?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 2358.4,
+      "prompt_tokens": 2019,
+      "completion_tokens": 132,
+      "truncated": false,
+      "cost": 0.028675600852783506
+    },
+    {
+      "id": "k8s-u08",
+      "type": "unanswerable",
+      "version": "1.36",
+      "question": "What uptime SLA does Google offer for GKE Autopilot clusters?",
+      "answer": "I don't know based on these docs.",
+      "abstained": true,
+      "should_abstain": true,
+      "cited": [],
+      "relevant_doc_ids": [],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": null,
+      "error": null,
+      "latency_ms": 1905.0,
+      "prompt_tokens": 1870,
+      "completion_tokens": 63,
+      "truncated": false,
+      "cost": 0.02338790140475251
+    },
+    {
+      "id": "k8s-v01",
+      "type": "version_conflict",
+      "version": "1.34",
+      "question": "We're on Kubernetes 1.34. Can I resize a running container's CPU and memory in place, and is that feature still beta?",
+      "answer": "Yes. In Kubernetes 1.34, you can change a running container's CPU and memory requests and limits without recreating the Pod [1][2]. The sources label this feature as beta (enabled by default) in Kubernetes v1.33 [1][4], but they don't state its status in 1.34, so I can't confirm whether it is still beta there.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/configure-pod-container/resize-container-resources",
+        "concepts/workloads/pods/downward-api"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/resize-container-resources",
+        "reference/command-line-tools-reference/feature-gates/InPlacePodVerticalScaling"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": false,
+        "reason": "All claims are supported by the sources, but the answer declines to say whether the feature is still beta in 1.34, which the reference answer states, so it misses that part of the question.",
+        "raw": "{\"faithful\": true, \"correct\": false, \"reason\": \"All claims are supported by the sources, but the answer declines to say whether the feature is still beta in 1.34, which the reference answer states, so it misses that part of the question.\"}",
+        "cost": 0.06293860881462
+      },
+      "error": null,
+      "latency_ms": 4754.6,
+      "prompt_tokens": 2787,
+      "completion_tokens": 347,
+      "truncated": false,
+      "cost": 0.11134139606967301
+    },
+    {
+      "id": "k8s-v02",
+      "type": "version_conflict",
+      "version": "1.35",
+      "question": "Is in-place resizing of container CPU and memory GA in Kubernetes 1.35?",
+      "answer": "Yes. The sources list in-place resizing of container CPU and memory as **stable** in Kubernetes v1.35, with the InPlacePodVerticalScaling feature gate enabled by default [2][5]. The Pod Lifecycle page also marks in-place Pod resizing as stable in v1.35 [3]. Pod-level in-place resizing is different: it is alpha in v1.35 and disabled by default [4].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/configuration/manage-resources-containers",
+        "tasks/configure-pod-container/resize-container-resources",
+        "concepts/workloads/pods/pod-lifecycle",
+        "tasks/configure-pod-container/resize-pod-resources"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/resize-container-resources",
+        "reference/command-line-tools-reference/feature-gates/InPlacePodVerticalScaling"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims that container-level in-place resize is stable and enabled by default in v1.35, and that pod-level resize is alpha and disabled, are all supported by sources 2, 3, 4, and 5, and it answers 'Yes' as the reference does.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims that container-level in-place resize is stable and enabled by default in v1.35, and that pod-level resize is alpha and disabled, are all supported by sources 2, 3, 4, and 5, and it answers 'Yes' as the reference does.\"}",
+        "cost": 0.03854454597643651
+      },
+      "error": null,
+      "latency_ms": 4903.9,
+      "prompt_tokens": 2264,
+      "completion_tokens": 375,
+      "truncated": false,
+      "cost": 0.08284776058251002
+    },
+    {
+      "id": "k8s-v03",
+      "type": "version_conflict",
+      "version": "1.33",
+      "question": "Do I need to turn on a feature gate to use Dynamic Resource Allocation on a 1.33 cluster?",
+      "answer": "Yes. The 1.33 docs say you must enable the `DynamicResourceAllocation` feature gate on kube-apiserver, kube-controller-manager, kube-scheduler, and kubelet, and enable the `resource.k8s.io/v1beta1` and `resource.k8s.io/v1beta2` API groups [4]. The DRA setup page lists the gate as disabled by default [2]. These sources are from release 1.33.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tutorials/cluster-management/install-use-dra",
+        "tasks/configure-pod-container/assign-resources/set-up-dra-cluster"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/dynamic-resource-allocation",
+        "reference/command-line-tools-reference/feature-gates/DynamicResourceAllocation"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Every claim (gate required on four components, v1beta1/v1beta2 API groups, gate disabled by default, release 1.33) matches the sources, and the answer's yes agrees with the reference.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Every claim (gate required on four components, v1beta1/v1beta2 API groups, gate disabled by default, release 1.33) matches the sources, and the answer's yes agrees with the reference.\"}",
+        "cost": 0.04024645733724001
+      },
+      "error": null,
+      "latency_ms": 5022.7,
+      "prompt_tokens": 1663,
+      "completion_tokens": 457,
+      "truncated": false,
+      "cost": 0.08250523754134202
+    },
+    {
+      "id": "k8s-v04",
+      "type": "version_conflict",
+      "version": "1.34",
+      "question": "In Kubernetes 1.34, is Dynamic Resource Allocation stable or still beta?",
+      "answer": "In Kubernetes 1.34, Dynamic Resource Allocation is stable and enabled by default [1][2]. The sources from release 1.34 state that DRA graduated to stable in that release [4].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/command-line-tools-reference/feature-gates/DynamicResourceAllocation",
+        "concepts/scheduling-eviction/dynamic-resource-allocation",
+        "tasks/configure-pod-container/assign-resources/set-up-dra-cluster"
+      ],
+      "relevant_doc_ids": [
+        "concepts/scheduling-eviction/dynamic-resource-allocation",
+        "reference/command-line-tools-reference/feature-gates/DynamicResourceAllocation"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer states DRA is stable and enabled by default in 1.34, which source 1 (stable since v1.34, enabled by default), source 2, and source 4 support, and it matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer states DRA is stable and enabled by default in 1.34, which source 1 (stable since v1.34, enabled by default), source 2, and source 4 support, and it matches the reference answer.\"}",
+        "cost": 0.017393748184312503
+      },
+      "error": null,
+      "latency_ms": 1749.8,
+      "prompt_tokens": 1142,
+      "completion_tokens": 68,
+      "truncated": false,
+      "cost": 0.033256846528405506
+    },
+    {
+      "id": "k8s-v05",
+      "type": "version_conflict",
+      "version": "1.35",
+      "question": "Are user namespaces for pods GA in Kubernetes 1.35?",
+      "answer": "The sources don't say user namespaces for pods are GA in Kubernetes 1.35. The User Namespaces page, from the 1.35 docs, lists its feature state as beta since v1.30 [3]. Nothing in these sources mentions a GA stage.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/workloads/pods/user-namespaces"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/user-namespaces",
+        "concepts/workloads/pods/user-namespaces",
+        "reference/command-line-tools-reference/feature-gates/UserNamespacesSupport"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The cited source does state beta since v1.30, and the answer's claims about the absence of a GA stage are accurate; it doesn't explicitly say 'No' but its substance (not GA, beta) matches the reference.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The cited source does state beta since v1.30, and the answer's claims about the absence of a GA stage are accurate; it doesn't explicitly say 'No' but its substance (not GA, beta) matches the reference.\"}",
+        "cost": 0.04819941419935951
+      },
+      "error": null,
+      "latency_ms": 3803.0,
+      "prompt_tokens": 1980,
+      "completion_tokens": 487,
+      "truncated": false,
+      "cost": 0.09545689003550703
+    },
+    {
+      "id": "k8s-v06",
+      "type": "version_conflict",
+      "version": "1.36",
+      "question": "What's the maturity of user namespace support for pods in Kubernetes v1.36?",
+      "answer": "In Kubernetes v1.36, user namespace support for Pods is stable, enabled by default, and locked [2]. The feature gate is `UserNamespacesSupport` [4][5].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/command-line-tools-reference/feature-gates/UserNamespacesSupport",
+        "tasks/configure-pod-container/user-namespaces",
+        "concepts/workloads/pods/user-namespaces"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/user-namespaces",
+        "concepts/workloads/pods/user-namespaces",
+        "reference/command-line-tools-reference/feature-gates/UserNamespacesSupport"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims (stable, enabled by default, locked in v1.36; gate UserNamespacesSupport) are all supported by sources 2, 4, and 5, and it matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims (stable, enabled by default, locked in v1.36; gate UserNamespacesSupport) are all supported by sources 2, 4, and 5, and it matches the reference answer.\"}",
+        "cost": 0.02213555153548201
+      },
+      "error": null,
+      "latency_ms": 2001.0,
+      "prompt_tokens": 1581,
+      "completion_tokens": 115,
+      "truncated": false,
+      "cost": 0.04521304143417601
+    },
+    {
+      "id": "k8s-v07",
+      "type": "version_conflict",
+      "version": "1.34",
+      "question": "Can I mount an OCI image as a volume in Kubernetes 1.34 without enabling any feature gate?",
+      "answer": "No, not by default. In Kubernetes 1.34, the ImageVolume feature gate, which is what lets you mount OCI content inside containers, is disabled by default [1][2]. The sources don't say how to enable it, so check the feature gate documentation before using image volumes.",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/configure-pod-container/image-volumes",
+        "concepts/storage/volumes"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/image-volumes",
+        "concepts/storage/volumes",
+        "reference/command-line-tools-reference/feature-gates/ImageVolume"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claim that the ImageVolume gate is disabled by default is supported by sources 1 and 2, and its 'No' matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claim that the ImageVolume gate is disabled by default is supported by sources 1 and 2, and its 'No' matches the reference answer.\"}",
+        "cost": 0.04745014504680451
+      },
+      "error": null,
+      "latency_ms": 2683.5,
+      "prompt_tokens": 2854,
+      "completion_tokens": 271,
+      "truncated": false,
+      "cost": 0.09250262880543303
+    },
+    {
+      "id": "k8s-v08",
+      "type": "version_conflict",
+      "version": "1.35",
+      "question": "Is the image volume source enabled by default in Kubernetes 1.35?",
+      "answer": "Yes. In Kubernetes 1.35, the ImageVolume feature is beta and enabled by default [1][2]. The sources come from the 1.35 release [1][2][3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/command-line-tools-reference/feature-gates/ImageVolume",
+        "concepts/storage/volumes",
+        "tasks/configure-pod-container/image-volumes"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/image-volumes",
+        "concepts/storage/volumes",
+        "reference/command-line-tools-reference/feature-gates/ImageVolume"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer states ImageVolume is beta and enabled by default in 1.35, which Sources 1 and 2 directly support, and it matches the reference answer; the citations to sources 1-3 are accurate.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer states ImageVolume is beta and enabled by default in 1.35, which Sources 1 and 2 directly support, and it matches the reference answer; the citations to sources 1-3 are accurate.\"}",
+        "cost": 0.02567852424256351
+      },
+      "error": null,
+      "latency_ms": 2390.2,
+      "prompt_tokens": 1898,
+      "completion_tokens": 128,
+      "truncated": false,
+      "cost": 0.05284488294520051
+    },
+    {
+      "id": "k8s-v09",
+      "type": "version_conflict",
+      "version": "1.33",
+      "question": "In Kubernetes 1.33, can I set CPU and memory for a whole pod instead of per container, and what stage is that in?",
+      "answer": "Yes. In Kubernetes 1.33, you can set CPU and memory requests and limits at the Pod level, in addition to the container level [1][3].\n\nThis feature is in alpha and is disabled by default. It must be enabled by setting the `PodLevelResources` feature gate [1][5].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/configuration/manage-resources-containers",
+        "tasks/configure-pod-container/assign-pod-level-resources"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/assign-pod-level-resources",
+        "reference/command-line-tools-reference/feature-gates/PodLevelResources"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims (pod-level CPU and memory in 1.33, alpha, disabled by default, enabled via the PodLevelResources gate) are all supported by sources 1, 3, and 5, and it matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims (pod-level CPU and memory in 1.33, alpha, disabled by default, enabled via the PodLevelResources gate) are all supported by sources 1, 3, and 5, and it matches the reference answer.\"}",
+        "cost": 0.04765351810249801
+      },
+      "error": null,
+      "latency_ms": 3586.7,
+      "prompt_tokens": 3150,
+      "completion_tokens": 363,
+      "truncated": false,
+      "cost": 0.10079810870872052
+    },
+    {
+      "id": "k8s-v10",
+      "type": "version_conflict",
+      "version": "1.34",
+      "question": "Are pod-level resource requests and limits enabled by default in 1.34?",
+      "answer": "Yes. In Kubernetes 1.34, the PodLevelResources feature is in beta and enabled by default [1][2]. Pod-level requests and limits are available for `cpu`, `memory`, and `hugepages` [2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/command-line-tools-reference/feature-gates/PodLevelResources",
+        "concepts/configuration/manage-resources-containers"
+      ],
+      "relevant_doc_ids": [
+        "tasks/configure-pod-container/assign-pod-level-resources",
+        "reference/command-line-tools-reference/feature-gates/PodLevelResources"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims (beta and enabled by default in 1.34, supported for cpu, memory, and hugepages) are all directly supported by sources 1 and 2, and it agrees with the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims (beta and enabled by default in 1.34, supported for cpu, memory, and hugepages) are all directly supported by sources 1 and 2, and it agrees with the reference answer.\"}",
+        "cost": 0.026545535690520004
+      },
+      "error": null,
+      "latency_ms": 1855.1,
+      "prompt_tokens": 1965,
+      "completion_tokens": 144,
+      "truncated": false,
+      "cost": 0.05528535961352252
+    },
+    {
+      "id": "k8s-v11",
+      "type": "version_conflict",
+      "version": "1.33",
+      "question": "Is VolumeAttributesClass GA in Kubernetes 1.33?",
+      "answer": "No. In the Kubernetes 1.33 sources, VolumeAttributesClass is a beta feature, not GA, and it is disabled by default [2]. The sources list it as beta since v1.31 [1][2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/command-line-tools-reference/feature-gates/VolumeAttributesClass",
+        "concepts/storage/volume-attributes-classes"
+      ],
+      "relevant_doc_ids": [
+        "concepts/storage/volume-attributes-classes",
+        "reference/command-line-tools-reference/feature-gates/VolumeAttributesClass"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer says VolumeAttributesClass is beta (since v1.31) and disabled by default, which sources 1 and 2 support, and it correctly answers No, matching the reference.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer says VolumeAttributesClass is beta (since v1.31) and disabled by default, which sources 1 and 2 support, and it correctly answers No, matching the reference.\"}",
+        "cost": 0.02541092811665101
+      },
+      "error": null,
+      "latency_ms": 2183.3,
+      "prompt_tokens": 1899,
+      "completion_tokens": 129,
+      "truncated": false,
+      "cost": 0.05264150988950702
+    },
+    {
+      "id": "k8s-v12",
+      "type": "version_conflict",
+      "version": "1.34",
+      "question": "Kubernetes 1.34: what's the feature state of VolumeAttributesClass for changing volume attributes?",
+      "answer": "In Kubernetes 1.34, VolumeAttributesClass is stable (generally available) and enabled by default, though users can disable it [1][4]. It works only with storage backed by the Container Storage Interface, and only where the CSI driver implements the `ModifyVolume` API [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/storage/volume-attributes-classes",
+        "reference/command-line-tools-reference/feature-gates/VolumeAttributesClass"
+      ],
+      "relevant_doc_ids": [
+        "concepts/storage/volume-attributes-classes",
+        "reference/command-line-tools-reference/feature-gates/VolumeAttributesClass"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims (stable and enabled by default in 1.34, users can disable it, CSI-only with ModifyVolume support) are all stated in sources 1 and 4, and it matches the reference answer on the feature state.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims (stable and enabled by default in 1.34, users can disable it, CSI-only with ModifyVolume support) are all stated in sources 1 and 4, and it matches the reference answer on the feature state.\"}",
+        "cost": 0.028921789288623007
+      },
+      "error": null,
+      "latency_ms": 2407.1,
+      "prompt_tokens": 2152,
+      "completion_tokens": 195,
+      "truncated": false,
+      "cost": 0.06239271271775852
+    },
+    {
+      "id": "k8s-v13",
+      "type": "version_conflict",
+      "version": "1.35",
+      "question": "On Kubernetes 1.35, can I query node logs through the kubelet API without a feature gate?",
+      "answer": "No. On Kubernetes 1.35, querying node logs requires the `NodeLogQuery` feature gate, which is disabled by default [1]. You must also set the kubelet options `enableSystemLogHandler` and `enableSystemLogQuery` to true [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/cluster-administration/system-logs"
+      ],
+      "relevant_doc_ids": [
+        "concepts/cluster-administration/system-logs",
+        "reference/command-line-tools-reference/feature-gates/NodeLogQuery"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer says No, that NodeLogQuery is required and disabled by default, and that enableSystemLogHandler and enableSystemLogQuery must be true; all of this is stated in Source 1 and matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer says No, that NodeLogQuery is required and disabled by default, and that enableSystemLogHandler and enableSystemLogQuery must be true; all of this is stated in Source 1 and matches the reference answer.\"}",
+        "cost": 0.04797463345359301
+      },
+      "error": null,
+      "latency_ms": 2661.8,
+      "prompt_tokens": 3096,
+      "completion_tokens": 331,
+      "truncated": false,
+      "cost": 0.09882860122200451
+    },
+    {
+      "id": "k8s-v14",
+      "type": "version_conflict",
+      "version": "1.36",
+      "question": "Is node log query stable in Kubernetes 1.36?",
+      "answer": "Yes. Node log query (the NodeLogQuery feature) reached stable in Kubernetes v1.36 [1][2]. Its feature gate is locked to true and enabled by default, so `enableSystemLogHandler` is the only setting needed to turn the feature on or off [1].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "concepts/cluster-administration/system-logs",
+        "reference/command-line-tools-reference/feature-gates/NodeLogQuery"
+      ],
+      "relevant_doc_ids": [
+        "concepts/cluster-administration/system-logs",
+        "reference/command-line-tools-reference/feature-gates/NodeLogQuery"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "Sources 1 and 2 state NodeLogQuery went stable in v1.36, is enabled by default with its gate locked to true, and that enableSystemLogHandler is the only required setting, so the answer is supported and matches the reference.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"Sources 1 and 2 state NodeLogQuery went stable in v1.36, is enabled by default with its gate locked to true, and that enableSystemLogHandler is the only required setting, so the answer is supported and matches the reference.\"}",
+        "cost": 0.0374741614727865
+      },
+      "error": null,
+      "latency_ms": 2175.5,
+      "prompt_tokens": 2328,
+      "completion_tokens": 187,
+      "truncated": false,
+      "cost": 0.07240080782688602
+    },
+    {
+      "id": "k8s-v15",
+      "type": "version_conflict",
+      "version": "1.34",
+      "question": "In Kubernetes 1.34, can a container load environment variables from a file, and is that on by default?",
+      "answer": "Yes. In Kubernetes 1.34, containers can get environment variable values from files, as described in the source on defining environment variables via file [1][3]. This feature is alpha in v1.34 and is gated by the EnvFiles feature gate [1]. It is disabled by default, so it is off unless that gate is enabled [1][3].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "tasks/inject-data-application/define-environment-variable-via-file",
+        "reference/command-line-tools-reference/feature-gates/EnvFiles"
+      ],
+      "relevant_doc_ids": [
+        "tasks/inject-data-application/define-environment-variable-via-file",
+        "reference/command-line-tools-reference/feature-gates/EnvFiles"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer's claims (alpha in v1.34, EnvFiles feature gate, disabled by default, containers can load env vars from files) are all supported by sources 1 and 3, and it matches the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer's claims (alpha in v1.34, EnvFiles feature gate, disabled by default, containers can load env vars from files) are all supported by sources 1 and 3, and it matches the reference answer.\"}",
+        "cost": 0.025111220455629007
+      },
+      "error": null,
+      "latency_ms": 3605.8,
+      "prompt_tokens": 1785,
+      "completion_tokens": 392,
+      "truncated": false,
+      "cost": 0.06519712011732151
+    },
+    {
+      "id": "k8s-v16",
+      "type": "version_conflict",
+      "version": "1.35",
+      "question": "Kubernetes 1.35: is defining environment variables from a file beta yet, and is it enabled by default?",
+      "answer": "Yes, defining container environment variable values via file (the EnvFiles feature) is beta in Kubernetes v1.35 [1][2]. It is enabled by default in that release [1][2].",
+      "abstained": false,
+      "should_abstain": false,
+      "cited": [
+        "reference/command-line-tools-reference/feature-gates/EnvFiles",
+        "tasks/inject-data-application/define-environment-variable-via-file"
+      ],
+      "relevant_doc_ids": [
+        "tasks/inject-data-application/define-environment-variable-via-file",
+        "reference/command-line-tools-reference/feature-gates/EnvFiles"
+      ],
+      "invalid_citations": [],
+      "key_match": null,
+      "verdict": {
+        "faithful": true,
+        "correct": true,
+        "reason": "The answer states EnvFiles is beta in v1.35 and enabled by default, which matches sources 1 and 2 and agrees with the reference answer.",
+        "raw": "{\"faithful\": true, \"correct\": true, \"reason\": \"The answer states EnvFiles is beta in v1.35 and enabled by default, which matches sources 1 and 2 and agrees with the reference answer.\"}",
+        "cost": 0.014674971545041503
+      },
+      "error": null,
+      "latency_ms": 2071.8,
+      "prompt_tokens": 952,
+      "completion_tokens": 114,
+      "truncated": false,
+      "cost": 0.030966223690594506
+    }
+  ]
+}
