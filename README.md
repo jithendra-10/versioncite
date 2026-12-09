@@ -1,4 +1,6 @@
-# Production RAG: Versioned Docs Assistant
+# VersionCite
+
+**A release-aware documentation assistant: it answers from the right version of the docs, cites every claim, and says so when the docs don't cover the question.** Built and measured on four releases of the Kubernetes docs (1.33–1.36).
 
 > Status: **M4 in progress**: the 66-question golden set is answered with numbered citations and abstention by two models: Claude Haiku 5.5 through an OpenAI-compatible gateway (abstain accuracy 0.985, version-conflict correctness 15/16 by hand check, 2.7 s and ₹0.077 per question including the judge) and a local Qwen3-4B on CPU (same abstain and key-fact accuracy, 12/16 hand-checked faithful on version conflicts, ~38 s per question). Contextual Retrieval was costed on a sample (85.7 CPU hours per release, so not run yet), and the full ~50-answer judge calibration is still to do. M1–M3 (hybrid search, reranking, four Kubernetes releases in one index with version-aware retrieval) are done. Every number in this README is measured, never estimated. Until a run produces it, it stays `TBD`.
 

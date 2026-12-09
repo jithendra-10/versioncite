@@ -1,7 +1,7 @@
 [project]
-name = "production-rag"
+name = "versioncite"
 version = "0.1.0"
-description = "Production RAG over versioned Kubernetes docs: hybrid retrieval, reranking, citations, evals in CI"
+description = "VersionCite: release-aware answers over versioned docs, with citations and abstention; hybrid retrieval, reranking, evals in CI"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
