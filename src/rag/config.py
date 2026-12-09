@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     answer_max_chars: int = 9000  # source text budget; small local models are slow to read
     answer_max_tokens: int = 400
 
+    # The web app's "My documents": a separate index, so untrusted uploads never mix
+    # into the measured docs index. "local:<dir>" or "postgres" (shares the database).
+    uploads_store: str = "local:data/index-uploads"
+    # Shown before server-reported costs in the web app, e.g. "₹" or "$"; empty hides cost.
+    cost_unit: str = ""
+
     raw_dir: Path = Path("data/raw")
     reports_dir: Path = Path("evals/reports")
 

@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --locked --extra mcp  # the MCP server tests need it; embed (torch) stays out
+      - run: uv sync --locked --extra mcp --extra api  # MCP and web app tests; embed (torch) stays out
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q

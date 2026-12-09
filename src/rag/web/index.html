@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VersionCite</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>VersionCite</h1>
+      <p>Answers from the right version of the docs, with a citation for every claim.</p>
+    </div>
+    <span class="model" id="model" title="Language model answering"></span>
+  </header>
+
+  <main>
+    <nav class="tabs" role="tablist" aria-label="Collection">
+      <button role="tab" id="tab-docs" aria-selected="true" data-collection="docs">Kubernetes docs</button>
+      <button role="tab" id="tab-uploads" aria-selected="false" data-collection="uploads">My documents</button>
+    </nav>
+
+    <section id="upload-panel" class="panel" hidden>
+      <h2>Upload documents</h2>
+      <p class="hint">Markdown, text or PDF. Give them the version they belong to, such as <code>v2.0</code>, <code>2025</code> or <code>FY2024-25</code>. Uploading a file again under the same version replaces it.</p>
+      <form id="upload-form" class="upload-form">
+        <label>Version label
+          <input id="label" name="label" required maxlength="40" placeholder="v2.0" autocomplete="off">
+        </label>
+        <label>Files
+          <input id="files" name="files" type="file" multiple required accept=".md,.markdown,.txt,.pdf">
+        </label>
+        <button type="submit" id="upload-btn">Upload</button>
+      </form>
+      <ul id="upload-results" class="upload-results"></ul>
+      <div id="library"></div>
+    </section>
+
+    <form id="ask-form" class="ask">
+      <label for="question" class="sr-only">Question</label>
+      <textarea id="question" rows="2" maxlength="1000" required
+        placeholder="Ask a question, e.g. Is in-place pod resize GA in 1.35?"></textarea>
+      <div class="ask-row">
+        <label class="version-pick">Version
+          <select id="version"></select>
+        </label>
+        <button type="submit" id="ask-btn">Ask</button>
+      </div>
+      <div id="examples" class="examples" aria-label="Example questions"></div>
+    </form>
+
+    <section id="result" class="result" aria-live="polite" hidden>
+      <div id="status" class="status"></div>
+      <div id="answer" class="answer"></div>
+      <p id="meta" class="meta"></p>
+      <h3 id="sources-title">Sources</h3>
+      <ol id="sources" class="sources"></ol>
+    </section>
+  </main>
+
+  <footer>
+    Retrieval: BGE-M3 dense + BM25, fused with RRF, version-aware. Uploaded documents stay in a separate index on this machine.
+  </footer>
+</body>
+</html>
