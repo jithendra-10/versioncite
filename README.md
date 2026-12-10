@@ -40,34 +40,31 @@ All numbers are measured on a laptop CPU (no GPU) against a 66-question golden s
 **Indexing:** each release is parsed, chunked by heading and embedded once. A chunk whose text hasn't changed since an earlier release reuses its vector.
 
 ```mermaid
-flowchart LR
-    K["Kubernetes docs<br/>1.33 – 1.36"] --> P["Parse Hugo Markdown<br/>feature states, front matter"]
-    U["Uploads<br/>.md · .txt · .pdf"] --> Q["Parse uploads<br/>one section per PDF page"]
-    P --> C["Chunk by heading<br/>≤ 2,000 chars"]
-    Q --> C
-    C --> H{"Content hash<br/>seen before?"}
-    H -- yes --> R["Reuse vector"]
-    H -- no --> E["Embed<br/>BGE-M3, 1024-d"]
-    R --> S[("Index<br/>vectors · BM25 · release")]
+flowchart TD
+    K["Kubernetes docs 1.33 – 1.36<br/>Hugo Markdown, feature states rendered"] --> C
+    U["Your uploads<br/>.md · .txt · .pdf, one section per PDF page"] --> C
+    C["Chunk by heading, ≤ 2,000 chars"] --> H{"Same text in an<br/>earlier release?"}
+    H -- yes --> R["Reuse its vector"]
+    H -- no --> E["Embed with BGE-M3"]
+    R --> S[("Index<br/>vectors · BM25 · release label")]
     E --> S
 ```
 
-**Answering:** the release is resolved first, then retrieval runs inside that release only.
+**Answering:** the release is resolved first (named in the question, picked, or the newest), then retrieval runs inside that release only.
 
 ```mermaid
-flowchart LR
-    Q["Question"] --> V{"Release<br/>indexed?"}
-    V -- no --> N["Release not indexed<br/>(no model call)"]
-    V -- yes --> D["Dense search"]
-    V -- yes --> B["BM25 search"]
-    D --> F["RRF fusion"]
+flowchart TD
+    Q["Question"] --> V{"Release named<br/>and indexed?"}
+    V -- "not indexed" --> N["Release not indexed<br/>(no model call)"]
+    V -- "yes, or newest" --> D["Dense search · BGE-M3"]
+    V -- "yes, or newest" --> B["Keyword search · BM25"]
+    D --> F["Reciprocal Rank Fusion<br/>+ optional reranker"]
     B --> F
-    F --> RR["Rerank<br/>(optional)"]
-    RR --> T["Top 5 as numbered<br/>&lt;source&gt; blocks"]
-    T --> L["LLM<br/>OpenAI-compatible"]
-    L --> C{"Answered or<br/>abstained?"}
-    C -- answered --> A["Answer with [n] citations<br/>doc · release · section"]
-    C -- abstained --> X["Not covered<br/>+ closest pages"]
+    F --> T["Top 5 as numbered &lt;source&gt; blocks"]
+    T --> L["LLM · any OpenAI-compatible server"]
+    L --> A{"Sources answer<br/>the question?"}
+    A -- yes --> Y["Answer with [n] citations<br/>document · release · section"]
+    A -- no --> X["Not covered<br/>+ closest pages searched"]
 ```
 
 | Component | Module | Notes |
