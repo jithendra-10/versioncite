@@ -73,6 +73,8 @@ flowchart LR
 | Interfaces | [`cli.py`](src/rag/cli.py), [`api.py`](src/rag/api.py) + [`web/`](src/rag/web/), [`mcp_server.py`](src/rag/mcp_server.py) | Typer CLI, FastAPI app, MCP server (stdio) |
 | Evaluation | [`evals/`](src/rag/evals/) | Retrieval metrics, LLM judge, reranker sweep |
 
+**Stack:** Python 3.11, BGE-M3 (sentence-transformers), BM25, PostgreSQL + pgvector + ParadeDB, FastAPI, pypdf, Model Context Protocol (MCP), Pydantic, Typer, pytest, Ruff, uv, Docker Compose, GitHub Actions.
+
 ## Quickstart
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). This uses the file-based store, so Docker is not needed.
@@ -117,7 +119,7 @@ Details: [docs/security.md](docs/security.md).
 - [x] **M3** Four releases in one index, version-aware retrieval, version-conflict questions
 - [ ] **M4** Citations, abstention and the answer eval are done. Contextual Retrieval is costed but not run (85.7 CPU hours per release). Judge calibration has 16 of about 50 hand labels.
 - [ ] **M5** Web app with uploads is done. Still to do: a CI eval gate, tracing, `docker compose up` for the whole stack, a demo video.
-- [x] **M6** MCP server and a second corpus (OWASP Cheat Sheets), used by the PR Security Auditor, a separate multi-agent project
+- [x] **M6** MCP server and a second corpus (OWASP Cheat Sheets), used by [Tribunal](https://github.com/jithendra-10/tribunal), a multi-agent PR security auditor
 
 ## Project layout
 
@@ -128,6 +130,16 @@ evals/reports/    one Markdown + JSON report per measured run
 docs/             results, usage, security, images
 tests/            68 tests; run offline with a hashing embedder and a scripted LLM
 ```
+
+## Related projects
+
+Three projects built to work together and measured the same way:
+
+| Project | What it is | How it connects |
+|---|---|---|
+| **VersionCite** (this repo) | Version-aware RAG over technical docs, with cited answers | **MCP server**: exposes hybrid retrieval as a read-only `search_docs` tool |
+| [Tribunal](https://github.com/jithendra-10/tribunal) | Multi-agent PR security auditor (LangGraph) | **MCP client** of VersionCite: its reviewers query OWASP Cheat Sheet guidance through `search_docs` (right sheet in the top 5 for 63% of 46 weaknesses) |
+| [Self-Healing Store Agent](https://github.com/jithendra-10/browser-agent) | Browser agent with action caching, self-heal and injection defenses (TypeScript) | Standalone; same approach: a benchmark first, every number from a run |
 
 ## Acknowledgements
 
